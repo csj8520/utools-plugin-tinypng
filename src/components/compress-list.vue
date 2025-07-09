@@ -9,6 +9,16 @@
         <span>成功 {{ total.success }}</span>
         <span>失败 {{ total.error }}</span>
       </p>
+      <div>
+        <p>
+          <span>原始</span>
+          <span class="blue">{{ bytes(total.totalSize) }}</span>
+        </p>
+        <p>
+          <span>压缩后</span>
+          <span class="blue">{{ bytes(total.totalSurplus) }}</span>
+        </p>
+      </div>
       <p>
         <span>共减少</span>
         <span class="blue">{{ bytes(total.reduce) }}</span>
@@ -60,6 +70,10 @@
     &__progress {
       flex: 1;
     }
+    div p span:first-child {
+      display: inline-block;
+      width: 4em;
+    }
 
     p {
       span {
@@ -87,7 +101,7 @@ import compressItem from './compress-item.vue';
 import { bytes, Queue, random } from '../utils';
 
 const props = defineProps({
-  modelValue: { type: Object as PropType<TinypngConfig.List>, required: true }
+  modelValue: { type: Object as PropType<TinypngConfig.List>, required: true },
 });
 const emit = defineEmits(['update:modelValue']);
 
@@ -108,7 +122,9 @@ const total = computed(() => {
     error,
     reduce,
     ratio: reduce && reduce / totalSize,
-    complate: success + error + canceled === totalCount && success > 0
+    totalSize,
+    totalSurplus,
+    complate: success + error + canceled === totalCount && success > 0,
   };
 });
 
@@ -121,8 +137,8 @@ async function updateItem(idx: number, value: DeepPartial<TinypngConfig.List.Ima
     images: [
       ...images.slice(0, idx),
       { ...images[idx], ...value, compress: { ...images[idx].compress, ...value.compress } },
-      ...images.slice(idx + 1)
-    ]
+      ...images.slice(idx + 1),
+    ],
   } as TinypngConfig.List);
   await nextTick();
 }
@@ -151,7 +167,7 @@ async function compressOne(idx: number) {
           headers: { 'content-type': 'image/png', 'X-Forwarded-For': fakeIp },
           cancelToken: cancelTokens[idx].token,
           onUploadProgress: e => updateItem(idx, { compress: { progress: (e.total ? e.loaded / e.total : 0) * 0.33 } }),
-          onDownloadProgress: e => updateItem(idx, { compress: { progress: (e.total ? e.loaded / e.total : 0) * 0.33 + 0.34 } })
+          onDownloadProgress: e => updateItem(idx, { compress: { progress: (e.total ? e.loaded / e.total : 0) * 0.33 + 0.34 } }),
         })
         .catch(cacheError.bind(void 0, idx));
       if (!data) return;
@@ -163,7 +179,7 @@ async function compressOne(idx: number) {
       .get<ArrayBuffer>(props.modelValue.images[idx].compress.downloadUrl!, {
         responseType: 'arraybuffer',
         cancelToken: cancelTokens[idx].token,
-        onDownloadProgress: e => updateItem(idx, { compress: { progress: (e.total ? e.loaded / e.total : 0) * 0.32 + 0.67 } })
+        onDownloadProgress: e => updateItem(idx, { compress: { progress: (e.total ? e.loaded / e.total : 0) * 0.32 + 0.67 } }),
       })
       .catch(cacheError.bind(void 0, idx));
     if (!compressed) return;
@@ -193,7 +209,7 @@ async function handleCopyAll() {
 async function handleReplaceAll() {
   const result: Action = await ElMessageBox.confirm('您确定要覆盖此文件吗？此操作不可还原！', {
     confirmButtonText: '确认',
-    cancelButtonText: '取消'
+    cancelButtonText: '取消',
   }).catch(t => t);
   if (result !== 'confirm') return;
   await window

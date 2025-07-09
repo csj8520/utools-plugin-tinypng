@@ -18,7 +18,7 @@ export async function handlePluginEnter({ code, type, payload }: Parameters<Para
     const config: TinypngConfig.List = {
       date,
       images: [],
-      tempdir: path.join(tempPath, String(date))
+      tempdir: path.join(tempPath, String(date)),
     };
 
     const paths: string[] = [];
@@ -56,7 +56,7 @@ export async function handlePluginEnter({ code, type, payload }: Parameters<Para
           name,
           path: img,
           size: (await fs.stat(img)).size,
-          compress: { path: path.join(config.tempdir, name), progress: 0 }
+          compress: { path: path.join(config.tempdir, name), progress: 0 },
         });
       }
     }
@@ -89,7 +89,7 @@ export async function writeFile(p: string, data: ArrayBuffer) {
   const dir = path.dirname(p);
   const stat = await fs.stat(dir).catch(() => null);
   if (!stat?.isDirectory()) await fs.mkdir(dir, { recursive: true });
-  return fs.writeFile(p, Buffer.from(data), 'binary');
+  return fs.writeFile(p, new Uint8Array(data), 'binary');
 }
 
 export async function readDir(p: string) {
