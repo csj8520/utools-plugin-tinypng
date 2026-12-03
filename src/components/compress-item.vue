@@ -1,10 +1,12 @@
 <template>
   <div class="compress-item">
-    <img :src="fileUrl" :alt="data.name" />
-    <p>{{ data.name }}</p>
+    <img v-if="!previewFailed" :src="fileUrl" :alt="data.name" @error="previewFailed = true" />
+    <span v-else class="compress-item__fallback">{{ ext }}</span>
+    <p>{{ data.name }}<template v-if="targetName && targetName !== data.name"> → {{ targetName }}</template></p>
     <span>{{ bytes(data.size) }}</span>
     <span>{{ data.compress?.size ? bytes(data.compress.size) : '-' }}</span>
-    <span class="green">{{ data.compress?.size ? `-${(((data.size - data.compress.size) / data.size) * 100).toFixed(2)}%` : '-' }}</span>
+    <span v-if="sizeDelta" :class="sizeDelta.startsWith('+') ? 'red' : 'green'">{{ sizeDelta }}</span>
+    <span v-else>-</span>
     <button
       class="compress-item__btn"
       :disabled="data.compress.progress === 1 || data.compress.canceled || data.compress.error"
@@ -59,6 +61,18 @@
     object-fit: contain;
   }
 
+  &__fallback {
+    width: 30px;
+    height: 30px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    color: var(--el-text-color-secondary);
+    background: var(--el-fill-color);
+    border-radius: 4px;
+  }
+
   > p {
     flex: 1;
     padding-left: 20px;
@@ -71,6 +85,10 @@
 
   .green {
     color: var(--el-color-success);
+  }
+
+  .red {
+    color: var(--el-color-danger);
   }
 
   &__btn {
@@ -106,7 +124,7 @@
 </style>
 
 <script lang="ts" setup>
-import { computed, PropType } from 'vue';
+import { computed, PropType, ref } from 'vue';
 import { Action, ElMessage, ElMessageBox } from 'element-plus';
 
 import { bytes } from '../utils';
@@ -120,6 +138,20 @@ defineEmits(['cancel', 'refresh']);
 
 const progress = computed(() => (props.data.compress?.progress ?? 0) * 100 + '%');
 
+/** 转换格式时产物与原名不同，提示实际落盘文件名 */
+const targetName = computed(() => props.data.compress.path?.split(/[\\/]/).pop());
+
+/** JXL 等格式 webview 解不了，缩略图降级为扩展名占位块 */
+const previewFailed = ref(false);
+const ext = computed(() => (props.data.name.match(/\.([^.]+)$/)?.[1] ?? '').toUpperCase());
+
+/** 产物与原图的体积变化；转大格式（如 jpg 转 png）为正，标红提示 */
+const sizeDelta = computed(() => {
+  if (!props.data.compress?.size) return '';
+  const ratio = ((props.data.compress.size - props.data.size) / props.data.size) * 100;
+  return `${ratio >= 0 ? '+' : '-'}${Math.abs(ratio).toFixed(2)}%`;
+});
+
 /** dev 页面是 http 协议，本地路径需显式 file:// 才能显示；Windows 盘符路径需转 / 并补第三个斜杠 */
 const fileUrl = computed(() => {
   const p = props.data.path.replace(/\\/g, '/').replace(/#/g, '%23');
@@ -127,7 +159,7 @@ const fileUrl = computed(() => {
 });
 
 function handleCopy() {
-  utools.copyFile(props.data.compress.path) ? ElMessage.success('复制成功！') : ElMessage.error('复制失败！');
+  utools.copyFile(props.data.compress.path!) ? ElMessage.success('复制成功！') : ElMessage.error('复制失败！');
 }
 
 async function handleReplace() {
@@ -138,7 +170,7 @@ async function handleReplace() {
   if (result !== 'confirm') return;
 
   await window
-    .preload!.replaceFiles([[props.data.compress.path, props.data.path]])
+    .preload!.replaceFiles([[props.data.compress.path!, props.data.path]])
     .then(() => ElMessage.success('覆盖成功！'))
     .catch(error => ElMessage.success(error));
 }

@@ -21,6 +21,8 @@ declare namespace TinypngConfig {
     date: number;
     tempdir: string;
     images: List.Image[];
+    /** 批次目标格式 mime；undefined 保持原格式（转换入口预设，主入口由空态选择/会话继承决定） */
+    convert?: string;
   }
 
   export namespace List {
@@ -29,9 +31,11 @@ declare namespace TinypngConfig {
       path: string;
       size: number;
       compress: {
-        path: string;
-        downloadUrl?: string;
+        /** 产物落盘路径，开始压缩时按目标格式分配（转换可能改扩展名） */
+        path?: string;
         size?: number;
+        /** 产物实际格式 mime（转换后与原格式不同） */
+        type?: string;
         /** 压缩进度 0 - 1 */
         progress: number;
         /** 已取消 */
@@ -40,33 +44,5 @@ declare namespace TinypngConfig {
         msg?: string;
       };
     }
-  }
-}
-
-declare namespace TinypngApi {
-  export namespace Upload {
-    export interface Response {
-      input: Response.Input;
-      output: Response.Output;
-    }
-    export namespace Response {
-      export interface Input {
-        size: number;
-        type: string;
-      }
-      export interface Output {
-        height: number;
-        ratio: number;
-        size: number;
-        type: string;
-        url: string;
-        width: number;
-      }
-    }
-  }
-
-  export interface Error {
-    error: string;
-    message: string;
   }
 }

@@ -1,6 +1,17 @@
 # utools-plugin-tinypng
 
-uTools 插件：tinypng 压缩图片。Vue 3 + Vite + element-plus 渲染层，Node 侧 preload 负责文件扫描/读写/压缩调度。
+uTools 插件：tinypng 压缩/转格式。Vue 3 + Vite + element-plus 渲染层，Node 侧 preload 负责文件扫描、压缩三步链与落盘。
+
+## 压缩链路与交互
+
+- 压缩三步链在**渲染层** `src/apis/tinypng.ts`（axios）：`store（UA 由 webview 自带）→ process（key + convert?）→ GET 结果落盘`；XHR 字节级进度，原生 AbortController 取消
+- 直连 tinypng 依赖 uTools webview 关闭 webSecurity：tinypng 无 CORS 头（预检 404 已实测），被拦时回退 preload 版（git 历史里有）
+- 输入/输出格式：png/jpeg/webp/avif/jxl。输入正则在 preload `utils.imageReg` 与 plugin.json matchers；输出映射在 utils `MIME_EXT` 与 apis `MIME`。JXL 缩略图 webview 解不了（Chromium 已移除），item 用扩展名占位块降级
+- 入口驱动（plugin.json 静态 6 features；动态 `setFeature` 要插件先运行过才生效，故不用）：主入口 `tinypng` + 5 个转换入口 `tinypng-to*`，均配 文件+目录+窗口 matcher；转换入口另有「压缩为 XX」关键词，关键词进入时（无文件）preload 会分发空批次让渲染层给占位预设格式（见 App.vue `handleTinypingCompression` 的 `!detail.images.length` 分支）；preload 按 code 映射 `detail.convert`
+- 主入口必须有自己的关键词指令（`tinypng`/`压缩图片`，实测踩过）：主入口无关键词时，搜索会默认匹配到第二个 feature（转换入口），第一个 feature 反而进不去
+- 交互「拖入即压」：转换入口进来固定格式直接压；任意时刻至少保留一个批次（空批次占位内含拖放提示与格式 radio，在 compress-list 里渲染），拖入内容原位替换触发压缩；tab 加号新建占位、空 tab 可关闭（删到 0 自动补占位）；非空会话往窗口拖入继承当前 tab 格式；并发 3（utils Queue），>20 张弹确认（接口限流）。批次列表 `:key` 用 date，占位被替换时强制重建组件触发自动压缩
+- 转换改扩展名时产物名批内避让（`utils.resolveTargets`）：`1.png`、`1.jpg` 都转 webp → `1.webp`、`1-2.webp`，子目录前缀保留
+- 「覆盖原图」语义 = 删原写新：`replaceFiles` 以临时产物文件名落到原图同目录，扩展名变化时 unlink 原文件；确认弹窗写明数量与转换数
 
 ## 命令
 

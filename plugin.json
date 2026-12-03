@@ -19,7 +19,7 @@
         {
           "type": "files",
           "fileType": "file",
-          "match": "/\\.(png|jpeg|jpg|webp)$/i",
+          "match": "/\\.(png|jpe?g|webp|avif|jxl)$/i",
           "label": "压缩图片"
         },
         {
@@ -29,8 +29,184 @@
         },
         {
           "type": "window",
-          "match": { "app": ["Finder.app", "explorer.exe", "SearchApp.exe"], "class": ["CabinetWClass", "ExploreWClass"] },
+          "match": {
+            "app": [
+              "Finder.app",
+              "explorer.exe",
+              "SearchApp.exe"
+            ],
+            "class": [
+              "CabinetWClass",
+              "ExploreWClass"
+            ]
+          },
           "label": "压缩此文件夹下所有图片"
+        }
+      ]
+    },
+    {
+      "code": "tinypng-towebp",
+      "explain": "压缩为 WebP",
+      "cmds": [
+        "压缩为webp",
+        {
+          "type": "files",
+          "fileType": "file",
+          "match": "/\\.(png|jpe?g|webp|avif|jxl)$/i",
+          "label": "压缩为 WebP"
+        },
+        {
+          "type": "files",
+          "fileType": "directory",
+          "label": "压缩为 WebP"
+        },
+        {
+          "type": "window",
+          "match": {
+            "app": [
+              "Finder.app",
+              "explorer.exe",
+              "SearchApp.exe"
+            ],
+            "class": [
+              "CabinetWClass",
+              "ExploreWClass"
+            ]
+          },
+          "label": "压缩为 WebP"
+        }
+      ]
+    },
+    {
+      "code": "tinypng-tojpeg",
+      "explain": "压缩为 JPEG",
+      "cmds": [
+        "压缩为jpeg",
+        "压缩为jpg",
+        {
+          "type": "files",
+          "fileType": "file",
+          "match": "/\\.(png|jpe?g|webp|avif|jxl)$/i",
+          "label": "压缩为 JPEG"
+        },
+        {
+          "type": "files",
+          "fileType": "directory",
+          "label": "压缩为 JPEG"
+        },
+        {
+          "type": "window",
+          "match": {
+            "app": [
+              "Finder.app",
+              "explorer.exe",
+              "SearchApp.exe"
+            ],
+            "class": [
+              "CabinetWClass",
+              "ExploreWClass"
+            ]
+          },
+          "label": "压缩为 JPEG"
+        }
+      ]
+    },
+    {
+      "code": "tinypng-topng",
+      "explain": "压缩为 PNG",
+      "cmds": [
+        "压缩为png",
+        {
+          "type": "files",
+          "fileType": "file",
+          "match": "/\\.(png|jpe?g|webp|avif|jxl)$/i",
+          "label": "压缩为 PNG"
+        },
+        {
+          "type": "files",
+          "fileType": "directory",
+          "label": "压缩为 PNG"
+        },
+        {
+          "type": "window",
+          "match": {
+            "app": [
+              "Finder.app",
+              "explorer.exe",
+              "SearchApp.exe"
+            ],
+            "class": [
+              "CabinetWClass",
+              "ExploreWClass"
+            ]
+          },
+          "label": "压缩为 PNG"
+        }
+      ]
+    },
+    {
+      "code": "tinypng-toavif",
+      "explain": "压缩为 AVIF",
+      "cmds": [
+        "压缩为avif",
+        {
+          "type": "files",
+          "fileType": "file",
+          "match": "/\\.(png|jpe?g|webp|avif|jxl)$/i",
+          "label": "压缩为 AVIF"
+        },
+        {
+          "type": "files",
+          "fileType": "directory",
+          "label": "压缩为 AVIF"
+        },
+        {
+          "type": "window",
+          "match": {
+            "app": [
+              "Finder.app",
+              "explorer.exe",
+              "SearchApp.exe"
+            ],
+            "class": [
+              "CabinetWClass",
+              "ExploreWClass"
+            ]
+          },
+          "label": "压缩为 AVIF"
+        }
+      ]
+    },
+    {
+      "code": "tinypng-tojxl",
+      "explain": "压缩为 JXL",
+      "cmds": [
+        "压缩为jxl",
+        {
+          "type": "files",
+          "fileType": "file",
+          "match": "/\\.(png|jpe?g|webp|avif|jxl)$/i",
+          "label": "压缩为 JXL"
+        },
+        {
+          "type": "files",
+          "fileType": "directory",
+          "label": "压缩为 JXL"
+        },
+        {
+          "type": "window",
+          "match": {
+            "app": [
+              "Finder.app",
+              "explorer.exe",
+              "SearchApp.exe"
+            ],
+            "class": [
+              "CabinetWClass",
+              "ExploreWClass"
+            ]
+          },
+          "label": "压缩为 JXL"
         }
       ]
     }

@@ -1,13 +1,16 @@
 <template>
   <div class="tab">
     <span v-for="(it, idx) in list" :key="idx" @click="$emit('update:modelValue', idx)" :data-active="idx === modelValue" ref="els">
-      <template v-if="idx === list.length - 1">
+      <template v-if="!it.images.length">新批次</template>
+      <template v-else-if="idx === list.length - 1">
         {{ dayjs(it.date).fromNow() }}
       </template>
       <template v-else>
         {{ `${dayjs(it.date).fromNow()} - ${it.images.length}张` }}
       </template>
+      <i v-if="!it.images.length && list.length > 1" class="tab__close" title="关闭" @click.stop="$emit('close', idx)">×</i>
     </span>
+    <button class="tab__add" title="新批次" @click="$emit('add')">＋</button>
   </div>
 </template>
 
@@ -39,6 +42,7 @@
   }
 
   span {
+    position: relative;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -49,6 +53,42 @@
 
     &[data-active='true'] {
       color: #90caf9;
+    }
+  }
+
+  &__close {
+    position: absolute;
+    right: 4px;
+    top: 4px;
+    width: 14px;
+    height: 14px;
+    line-height: 14px;
+    text-align: center;
+    font-style: normal;
+    font-size: 12px;
+    border-radius: 50%;
+    color: var(--el-text-color-secondary);
+
+    &:hover {
+      color: var(--el-color-danger);
+      background: var(--el-fill-color);
+    }
+  }
+
+  &__add {
+    position: absolute;
+    right: 0;
+    top: 0;
+    width: 40px;
+    height: 100%;
+    border: none;
+    background: var(--el-fill-color-light);
+    color: var(--el-text-color-secondary);
+    font-size: 16px;
+    cursor: pointer;
+
+    &:hover {
+      color: var(--el-color-primary);
     }
   }
 }
@@ -63,7 +103,7 @@ const props = defineProps({
   list: { type: Array as PropType<TinypngConfig.List[]>, default: [] }
 });
 
-defineEmits(['update:modelValue']);
+defineEmits(['update:modelValue', 'add', 'close']);
 
 const els = ref<HTMLSpanElement[]>([]);
 

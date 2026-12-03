@@ -21,5 +21,5 @@ export async function find(rootPath: string, includeFile: RegExp, exclude?: RegE
   }
 }
 
-export const imageReg = /\.(png|jpeg|jpg|webp)$/i;
+export const imageReg = /\.(png|jpe?g|webp|avif|jxl)$/i;
 export const excludeDirReg = /^(\.|node_modules)/i;

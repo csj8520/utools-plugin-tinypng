@@ -6,6 +6,15 @@ import { find, imageReg, excludeDirReg } from './utils';
 
 const tempPath = path.join(utools.getPath('temp'), 'utools.tinypng');
 
+/** 转换入口 feature.code → 目标格式 mime */
+const CODE_CONVERT: Record<string, string> = {
+  'tinypng-towebp': 'image/webp',
+  'tinypng-tojpeg': 'image/jpeg',
+  'tinypng-topng': 'image/png',
+  'tinypng-toavif': 'image/avif',
+  'tinypng-tojxl': 'image/jxl',
+};
+
 export async function handlePluginEnter({ code, type, payload }: Parameters<Parameters<typeof utools.onPluginEnter>[0]>[0]) {
   try {
     console.log('tempPath: ', tempPath);
@@ -19,6 +28,8 @@ export async function handlePluginEnter({ code, type, payload }: Parameters<Para
       date,
       images: [],
       tempdir: path.join(tempPath, String(date)),
+      // 转换入口预设目标格式；主入口/drop 进来为 undefined，由渲染层决定（空态选择或继承会话）
+      convert: CODE_CONVERT[code],
     };
 
     const paths: string[] = [];
@@ -55,11 +66,20 @@ export async function handlePluginEnter({ code, type, payload }: Parameters<Para
           name,
           path: img,
           size: (await fs.stat(img)).size,
-          compress: { path: path.join(config.tempdir, name), progress: 0 },
+          compress: { progress: 0 },
         });
       }
     }
-    if (config.images.length === 0) return;
+    if (config.images.length === 0) {
+      // 关键词进入转换入口：没有文件也分发，让渲染层给占位批次预设格式
+      if (CODE_CONVERT[code]) {
+        window.dispatchEvent(new CustomEvent('tinyping-compression', { detail: { ...config, images: [] } }));
+      } else if (paths.length > 0) {
+        // 拖了文件/文件夹但没有任何可压缩图片时给反馈，避免像插件坏了
+        utools.showNotification('未找到可压缩的图片');
+      }
+      return;
+    }
 
     window.dispatchEvent(new CustomEvent('tinyping-compression', { detail: config }));
   } catch (error) {
@@ -80,6 +100,20 @@ utools.onPluginOut(async exit => {
   }
 });
 
+export async function readDir(p: string) {
+  const files = await fs.readdir(p);
+  return files.map(it => path.join(p, it));
+}
+
+/** 覆盖原图：from 是临时产物（可能已转换格式），落盘到 to 同目录同名文件；扩展名变化时删除原文件 */
+export async function replaceFiles(files: [string, string][]) {
+  for (const [from, to] of files) {
+    const target = path.join(path.dirname(to), path.basename(from));
+    await new Promise((res, rej) => createReadStream(from).pipe(createWriteStream(target)).on('close', res).on('error', rej));
+    if (target !== to) await fs.unlink(to);
+  }
+}
+
 export function readFile(p: string) {
   return fs.readFile(p);
 }
@@ -89,15 +123,4 @@ export async function writeFile(p: string, data: ArrayBuffer) {
   const stat = await fs.stat(dir).catch(() => null);
   if (!stat?.isDirectory()) await fs.mkdir(dir, { recursive: true });
   return fs.writeFile(p, new Uint8Array(data), 'binary');
-}
-
-export async function readDir(p: string) {
-  const files = await fs.readdir(p);
-  return files.map(it => path.join(p, it));
-}
-
-export async function replaceFiles(files: [string, string][]) {
-  for (const [from, to] of files) {
-    await new Promise((res, rej) => createReadStream(from).pipe(createWriteStream(to)).on('close', res).on('error', rej));
-  }
 }
