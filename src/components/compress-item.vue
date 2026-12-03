@@ -1,6 +1,6 @@
 <template>
   <div class="compress-item">
-    <img :src="data.path" :alt="data.name" />
+    <img :src="fileUrl" :alt="data.name" />
     <p>{{ data.name }}</p>
     <span>{{ bytes(data.size) }}</span>
     <span>{{ data.compress?.size ? bytes(data.compress.size) : '-' }}</span>
@@ -119,6 +119,12 @@ const props = defineProps({
 defineEmits(['cancel', 'refresh']);
 
 const progress = computed(() => (props.data.compress?.progress ?? 0) * 100 + '%');
+
+/** dev 页面是 http 协议，本地路径需显式 file:// 才能显示；Windows 盘符路径需转 / 并补第三个斜杠 */
+const fileUrl = computed(() => {
+  const p = props.data.path.replace(/\\/g, '/').replace(/#/g, '%23');
+  return new URL(`file://${p.startsWith('/') ? '' : '/'}${p}`).href;
+});
 
 function handleCopy() {
   utools.copyFile(props.data.compress.path) ? ElMessage.success('复制成功！') : ElMessage.error('复制失败！');

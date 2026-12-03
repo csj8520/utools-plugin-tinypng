@@ -82,7 +82,18 @@ async function handleTinypingCompression(e: Event) {
 function handleDrop(e: DragEvent) {
   draged.value = false;
   const files = Array.from(e.dataTransfer?.files || []);
-  window.preload!.handlePluginEnter({ code: 'drop', type: 'drop', payload: files });
+  console.log('files: ', files);
+  window.preload!.handlePluginEnter({
+    code: 'drop',
+    type: 'files',
+    from: 'main',
+    payload: files.map(file => ({
+      isFile: true,
+      isDirectory: false,
+      name: file.name,
+      path: file.path
+    }))
+  });
 }
 onMounted(() => {
   window.addEventListener('tinyping-compression', handleTinypingCompression);

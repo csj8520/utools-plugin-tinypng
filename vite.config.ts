@@ -1,7 +1,8 @@
 import { defineConfig } from 'vite';
 import vue from '@vitejs/plugin-vue';
-import { createPreloadPlugin, createUpxPlugin } from 'vite-plugin-utools-helper';
-import { createStyleImportPlugin, ElementPlusResolve } from 'vite-plugin-style-import';
+import utools from '@ver5/vite-plugin-utools';
+import Components from 'unplugin-vue-components/vite';
+import { ElementPlusResolver } from 'unplugin-vue-components/resolvers';
 
 export default defineConfig({
   base: './',
@@ -10,16 +11,11 @@ export default defineConfig({
   },
   plugins: [
     vue(),
-    createStyleImportPlugin({
-      resolves: [ElementPlusResolve()]
+    Components({
+      resolvers: [ElementPlusResolver()]
     }),
-    createPreloadPlugin({
-      // name: 'window.preload',
-      // path: 'src/preload/index.ts',
-    }),
-    createUpxPlugin({
-      // outDir: 'upx',
-      outFileName: 'tinypng-[version].upx'
+    utools({
+      configFile: './plugin.json'
     })
   ]
 });

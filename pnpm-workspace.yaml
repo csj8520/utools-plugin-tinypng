@@ -1,0 +1,6 @@
+minimumReleaseAgeExclude:
+  - '@vitejs/plugin-vue@6.1.1'
+  - axios@1.22.0
+  - vite@8.4.1
+allowBuilds:
+  '@parcel/watcher': true

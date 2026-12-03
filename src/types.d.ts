@@ -2,6 +2,11 @@ declare interface Window {
   preload?: typeof import('./preload/index');
 }
 
+/** uTools 的 Electron 仍在 DOM File 上暴露 path（preload 里 webUtils 不可用） */
+interface File {
+  path: string;
+}
+
 type DeepPartial<T> = {
   [P in keyof T]?: DeepPartial<T[P]>;
 };
@@ -65,12 +70,3 @@ declare namespace TinypngApi {
     message: string;
   }
 }
-
-interface FilePayload {
-  isDirectory: boolean;
-  isFile: boolean;
-  name: string;
-  path: string;
-}
-
-type DropPaylod = File & { path: string };

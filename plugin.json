@@ -1,18 +1,14 @@
 {
-  "$schema": "../node_modules/vite-plugin-utools-helper/dist/schema.json",
+  "$schema": "./node_modules/@ver5/vite-plugin-utools/utools.schema.json",
   "name": "a672f164",
   "pluginName": "tinypng压缩图片",
   "description": "使用tinypng压缩图片",
   "author": "https://github.com/csj8520",
   "homepage": "https://github.com/csj8520/utools-plugin-tinypng",
   "version": "2.0.2",
-  "logo": "logo.png",
+  "logo": "public/logo.png",
   "main": "index.html",
-  "preload": "preload.js",
-  "development": {
-    "main": "http://localhost:3100",
-    "preload": "preload.js"
-  },
+  "preload": "src/preload/index.ts",
   "features": [
     {
       "code": "tinypng",

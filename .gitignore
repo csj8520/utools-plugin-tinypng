@@ -24,3 +24,9 @@ dist-ssr
 *.sw?
 
 upx
+
+# generated
+components.d.ts
+src/preload/_index.d.ts
+src/preload/_mock.auto.ts
+src/preload/index.mock.ts

@@ -22,9 +22,8 @@ export async function handlePluginEnter({ code, type, payload }: Parameters<Para
     };
 
     const paths: string[] = [];
-    if (['files', 'drop'].includes(type)) {
-      type Payload = FilePayload | DropPaylod;
-      paths.push(...(payload as Payload[]).filter(it => it.path).map(it => it.path));
+    if (type === 'files') {
+      paths.push(...(payload as MatchFile[]).filter(it => it.path).map(it => it.path));
     } else if (type === 'window') {
       const curentDir = await utools.readCurrentFolderPath().catch(() => null);
       if (curentDir) paths.push(curentDir);
@@ -77,7 +76,7 @@ utools.onPluginOut(async exit => {
   for (const name of dir) {
     const file = path.join(tempPath, name);
     const stat = await fs.stat(file);
-    stat.isFile() ? await fs.unlink(file) : await fs.rmdir(file, { recursive: true });
+    stat.isFile() ? await fs.unlink(file) : await fs.rm(file, { recursive: true });
   }
 });
 
