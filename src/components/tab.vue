@@ -1,102 +1,65 @@
 <template>
-  <div class="tab">
-    <span v-for="(it, idx) in list" :key="idx" @click="$emit('update:modelValue', idx)" :data-active="idx === modelValue" ref="els">
+  <div class="tab relative h-[50px] w-full overflow-x-auto overflow-y-hidden whitespace-nowrap bg-[var(--el-fill-color-light)] text-[var(--el-text-color-primary)]">
+    <span
+      v-for="(it, idx) in list"
+      :key="idx"
+      ref="els"
+      class="relative inline-flex h-full w-[160px] items-center justify-center overflow-hidden transition-colors duration-300"
+      :class="idx === modelValue && 'text-#90caf9'"
+      @click="$emit('update:modelValue', idx)"
+    >
       <template v-if="!it.images.length">新批次</template>
       <template v-else-if="idx === list.length - 1">
-        {{ dayjs(it.date).fromNow() }}
+        {{ fromNow(it.date) }}
       </template>
       <template v-else>
-        {{ `${dayjs(it.date).fromNow()} - ${it.images.length}张` }}
+        {{ `${fromNow(it.date)} - ${it.images.length}张` }}
       </template>
-      <i v-if="!it.images.length && list.length > 1" class="tab__close" title="关闭" @click.stop="$emit('close', idx)">×</i>
+      <i
+        v-if="!it.images.length && list.length > 1"
+        title="关闭"
+        class="absolute right-1 top-1 flex h-[14px] w-[14px] items-center justify-center rounded-full text-[12px] leading-none text-secondary hover:bg-[var(--el-fill-color)] hover:text-danger"
+        @click.stop="$emit('close', idx)"
+      >
+        <i class="i-mdi-close" />
+      </i>
     </span>
-    <button class="tab__add" title="新批次" @click="$emit('add')">＋</button>
+    <button
+      title="新批次"
+      class="absolute right-0 top-0 h-full w-[40px] cursor-pointer border-none bg-[var(--el-fill-color-light)] text-[16px] text-secondary hover:text-primary"
+      @click="$emit('add')"
+    >
+      <i class="i-mdi-plus" />
+    </button>
   </div>
 </template>
 
-<style lang="scss" scoped>
-.tab {
-  position: relative;
-  width: 100%;
-  height: 50px;
-  background: var(--el-fill-color-light);
-  color: var(--el-text-color-primary);
-  overflow-x: auto;
-  overflow-y: hidden;
-  white-space: nowrap;
-
-  &::-webkit-scrollbar {
-    display: none;
-  }
-
-  &:before {
-    content: '';
-    position: absolute;
-    bottom: 0;
-    left: 0;
-    width: 160px;
-    height: 2px;
-    background: #90caf9;
-    transform: translateX(calc(100% * v-bind(modelValue)));
-    transition: transform 0.3s ease-in-out;
-  }
-
-  span {
-    position: relative;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 160px;
-    height: 100%;
-    overflow: hidden;
-    transition: color 0.3s ease-in-out;
-
-    &[data-active='true'] {
-      color: #90caf9;
-    }
-  }
-
-  &__close {
-    position: absolute;
-    right: 4px;
-    top: 4px;
-    width: 14px;
-    height: 14px;
-    line-height: 14px;
-    text-align: center;
-    font-style: normal;
-    font-size: 12px;
-    border-radius: 50%;
-    color: var(--el-text-color-secondary);
-
-    &:hover {
-      color: var(--el-color-danger);
-      background: var(--el-fill-color);
-    }
-  }
-
-  &__add {
-    position: absolute;
-    right: 0;
-    top: 0;
-    width: 40px;
-    height: 100%;
-    border: none;
-    background: var(--el-fill-color-light);
-    color: var(--el-text-color-secondary);
-    font-size: 16px;
-    cursor: pointer;
-
-    &:hover {
-      color: var(--el-color-primary);
-    }
-  }
+<style scoped>
+.tab::-webkit-scrollbar {
+  display: none;
+}
+.tab::before {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 160px;
+  height: 2px;
+  background: #90caf9;
+  transform: translateX(calc(100% * v-bind(modelValue)));
+  transition: transform 0.3s ease-in-out;
 }
 </style>
 
 <script lang="ts" setup>
-import dayjs from 'dayjs';
+import { formatDistanceToNow } from 'date-fns';
+import { zhCN } from 'date-fns/locale';
 import { nextTick, PropType, ref, watch } from 'vue';
+
+/** date-fns 无全局 locale 配置，相对时间在此显式传中文 */
+function fromNow(date: number) {
+  return formatDistanceToNow(date, { addSuffix: true, locale: zhCN });
+}
 
 const props = defineProps({
   modelValue: { type: Number, default: 0 },

@@ -1,20 +1,21 @@
 {
   "name": "utools-plugin-tinypng",
-  "version": "2.0.2",
+  "version": "2.1.0",
   "description": "使用tinypng压缩图片",
   "scripts": {
     "start": "vite",
-    "build": "vue-tsc --noEmit && vite build",
-    "icon": "curl https://at.alicdn.com/t/c/font_1853655_4i93xakt7p5.js > ./src/assets/iconfont.js"
+    "build": "vue-tsc --noEmit && vite build"
   },
   "author": "csj8520",
   "license": "MIT",
   "devDependencies": {
+    "@iconify/json": "^2.2.565",
     "@types/node": "^26.6.11",
-    "@vitejs/plugin-vue": "^6.1.1",
+    "@unocss/reset": "^66.13.0",
     "@ver5/vite-plugin-utools": "^0.4.1",
-    "sass": "^1.108.2",
-    "typescript": "~5.9.3",
+    "@vitejs/plugin-vue": "^6.1.1",
+    "typescript": "npm:typescript-native-bridge@6.0.3-bridge.19.tsgo.7.0.2",
+    "unocss": "^66.13.0",
     "unplugin-vue-components": "^32.1.0",
     "utools-api-types": "^8.0.0",
     "vite": "^8.4.1",
@@ -23,7 +24,7 @@
   "dependencies": {
     "@vueuse/core": "^15.1.0",
     "axios": "^1.22.0",
-    "dayjs": "^1.11.23",
+    "date-fns": "^4.4.0",
     "element-plus": "^2.14.9",
     "vue": "^3.5.46"
   }

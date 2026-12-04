@@ -40,6 +40,8 @@ declare namespace TinypngConfig {
         progress: number;
         /** 已取消 */
         canceled?: boolean;
+        /** 已执行过覆盖原图（原文件已处理，禁止重复覆盖） */
+        replaced?: boolean;
         error?: boolean;
         msg?: string;
       };

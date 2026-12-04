@@ -105,12 +105,12 @@ export async function readDir(p: string) {
   return files.map(it => path.join(p, it));
 }
 
-/** 覆盖原图：from 是临时产物（可能已转换格式），落盘到 to 同目录同名文件；扩展名变化时删除原文件 */
+/** 覆盖原图：from 是临时产物（可能已转换格式），落盘到 to 同目录同名文件；扩展名变化时删除原文件（已删过则跳过，重复覆盖安全） */
 export async function replaceFiles(files: [string, string][]) {
   for (const [from, to] of files) {
     const target = path.join(path.dirname(to), path.basename(from));
     await new Promise((res, rej) => createReadStream(from).pipe(createWriteStream(target)).on('close', res).on('error', rej));
-    if (target !== to) await fs.unlink(to);
+    if (target !== to) await fs.unlink(to).catch((e: { code?: string }) => { if (e?.code !== 'ENOENT') throw e; });
   }
 }
 

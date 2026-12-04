@@ -1,47 +1,14 @@
 <template>
-  <div class="main" @dragenter="draged = true" @dragleave="draged = false" @dragover.prevent="draged = true" @drop.prevent="handleDrop">
+  <div class="relative h-full w-full flex flex-col overflow-hidden" @dragenter="draged = true" @dragleave="draged = false" @dragover.prevent="draged = true" @drop.prevent="handleDrop">
     <tab :list="configs.list" v-model="active" @add="createPlaceholder" @close="handleClose" />
     <!-- :key 用批次 date：空批次被拖入内容原位替换时强制重建，触发自动压缩；v-show 保证压缩中切 tab 不丢状态 -->
     <compress-list v-for="(it, idx) in configs.list" :key="it.date" v-model="configs.list[idx]" v-show="idx === active" />
-    <div class="main__drag" :data-draged="draged" v-if="draged">
-      <icon name="upload" size="60px" />
+    <div v-if="draged" class="pointer-events-none absolute inset-0 z-3 flex flex-col items-center justify-center gap-4 bg-[var(--el-mask-color)] text-[var(--el-text-color-primary)]">
+      <i class="i-mdi-cloud-upload-outline text-[60px]" />
       <p>松手压缩此图片{{ convertLabel ? `，将转换为 ${convertLabel}` : '' }}</p>
     </div>
   </div>
 </template>
-
-<style lang="scss" scoped>
-.main {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-
-  &__drag {
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 100%;
-    height: 100%;
-    z-index: 3;
-    transition: 0.3s;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    align-items: center;
-    gap: 16px;
-    color: var(--el-text-color-regular);
-    pointer-events: none;
-
-    &[data-draged='true'] {
-      background: var(--el-mask-color);
-      color: var(--el-text-color-primary);
-    }
-  }
-}
-</style>
 
 <script setup lang="ts">
 import { useDark } from '@vueuse/core';
@@ -49,7 +16,6 @@ import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { Action, ElMessageBox } from 'element-plus';
 
 import Tab from './components/tab.vue';
-import Icon from './components/icon.vue';
 import CompressList from './components/compress-list.vue';
 
 useDark();
@@ -121,10 +87,21 @@ async function handleTinypingCompression(e: Event) {
 
 function handleDrop(e: DragEvent) {
   draged.value = false;
-  const files = Array.from(e.dataTransfer?.files || []);
-  console.log('files: ', files);
+  sendFiles('drop', Array.from(e.dataTransfer?.files || []));
+}
+
+/** 资源管理器复制文件后 Ctrl+V 直接进批次；截图等无真实路径的剪贴板内容由 preload 按 path 过滤掉 */
+function handlePaste(e: ClipboardEvent) {
+  const files = Array.from(e.clipboardData?.files || []);
+  if (!files.length) return;
+  e.preventDefault();
+  sendFiles('paste', files);
+}
+
+/** drop/paste/upload 共用：DOM File 携带 path（uTools Electron 保留），交 preload 扫描分发 */
+function sendFiles(code: string, files: File[]) {
   window.preload!.handlePluginEnter({
-    code: 'drop',
+    code,
     type: 'files',
     from: 'main',
     payload: files.map(file => ({
@@ -137,11 +114,13 @@ function handleDrop(e: DragEvent) {
 }
 onMounted(() => {
   window.addEventListener('tinyping-compression', handleTinypingCompression);
+  window.addEventListener('paste', handlePaste);
   // 至少保留一个批次占位
   if (!configs.value.list.length) createPlaceholder();
 });
 
 onUnmounted(() => {
   window.removeEventListener('tinyping-compression', handleTinypingCompression);
+  window.removeEventListener('paste', handlePaste);
 });
 </script>

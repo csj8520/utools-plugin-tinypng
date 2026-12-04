@@ -1,28 +1,10 @@
-* {
-  box-sizing: border-box;
-}
-
+/* 基础 reset 由 @unocss/reset/tailwind.css 提供，这里只留项目专属 */
 html,
 body,
 #app {
   width: 100%;
   height: 100%;
   overflow: hidden;
-  padding: 0;
-  margin: 0;
-}
-
-button {
-  padding: 0;
-  background: none;
-  border: none;
-  cursor: pointer;
-}
-button:disabled {
-  cursor: no-drop;
-}
-p {
-  margin: 0;
 }
 
 html {
@@ -32,4 +14,8 @@ html {
 
 html.dark {
   --color-bg: #303133;
+}
+
+button:disabled {
+  cursor: no-drop;
 }

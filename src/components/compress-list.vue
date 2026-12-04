@@ -1,8 +1,14 @@
 <template>
-  <div class="compress-list">
-    <div v-if="!modelValue.images.length" class="compress-list__empty">
-      <icon name="upload" size="60px" />
-      <p>请将图片或文件夹拖放到此处</p>
+  <div class="flex flex-1 flex-col overflow-hidden">
+    <div v-if="!modelValue.images.length" class="flex flex-1 flex-col items-center justify-center gap-4 text-regular">
+      <div
+        title="点击选择图片或文件夹"
+        class="group cursor-pointer rounded-[8px] border border-dashed border-[var(--el-border-color)] p-[16px] transition-colors duration-300 hover:border-primary"
+        @click="handleUpload"
+      >
+        <i class="i-mdi-cloud-upload-outline text-[60px] transition-colors duration-300 group-hover:text-primary" />
+      </div>
+      <p>拖放图片或文件夹至此，或点击上传</p>
       <el-radio-group v-model="convertModel">
         <el-radio-button value="">原格式</el-radio-button>
         <el-radio-button value="image/webp">WebP</el-radio-button>
@@ -13,122 +19,55 @@
       </el-radio-group>
     </div>
     <template v-else>
-      <div class="compress-list__list">
-        <compress-item v-for="(it, idx) in modelValue.images" :data="it" :key="idx" @cancel="handleCancel(idx)" @refresh="handleRefresh(idx)" />
+      <div class="compress-list__scroll flex-1 overflow-y-auto pb-[10px]">
+        <compress-item v-for="(it, idx) in modelValue.images" :data="it" :key="idx" @cancel="handleCancel(idx)" @refresh="handleRefresh(idx)" @replaced="handleReplaced(idx)" />
       </div>
-      <div class="compress-list__total">
-        <p class="compress-list__total__progress">
-          <span>完成 {{ (total.progress * 100).toFixed(2) }}%</span>
-          <span>成功 {{ total.success }}</span>
-          <span :class="{ red: total.error > 0 }">失败 {{ total.error }}</span>
+      <div class="compress-list__total relative flex h-[50px] items-center px-[10px] text-[var(--el-text-color-primary)] [&>*]:shrink-0">
+        <p class="min-w-0 flex-1 overflow-hidden whitespace-nowrap">
+          <span class="px-2">完成 {{ (total.progress * 100).toFixed(2) }}%</span>
+          <span class="px-2">成功 {{ total.success }}</span>
+          <span class="px-2" :class="{ 'text-danger': total.error > 0 }">失败 {{ total.error }}</span>
         </p>
         <div>
-          <p>
-            <span>原始</span>
-            <span class="blue">{{ bytes(total.totalSize) }}</span>
+          <p class="whitespace-nowrap">
+            <span class="inline-block w-[4em] px-2">原始</span>
+            <span class="px-2 text-primary">{{ bytes(total.totalSize) }}</span>
           </p>
-          <p>
-            <span>压缩后</span>
-            <span class="blue">{{ bytes(total.totalSurplus) }}</span>
+          <p class="whitespace-nowrap">
+            <span class="inline-block w-[4em] px-2">压缩后</span>
+            <span class="px-2 text-primary">{{ bytes(total.totalSurplus) }}</span>
           </p>
         </div>
-      <p>
-        <span>{{ total.reduce >= 0 ? '共减少' : '共增大' }}</span>
-        <span :class="total.reduce >= 0 ? 'blue' : 'red'">{{ bytes(Math.abs(total.reduce)) }}</span>
-        <span :class="total.reduce >= 0 ? 'green' : 'red'">
-          {{ (total.reduce >= 0 ? '-' : '+') + (Math.abs(total.ratio) * 100).toFixed(2) + '%' }}
-        </span>
-      </p>
+        <p class="whitespace-nowrap">
+          <span class="px-2">{{ total.reduce >= 0 ? '共减少' : '共增大' }}</span>
+          <span class="px-2" :class="total.reduce >= 0 ? 'text-primary' : 'text-danger'">{{ bytes(Math.abs(total.reduce)) }}</span>
+          <span class="px-2" :class="total.reduce >= 0 ? 'text-success' : 'text-danger'">
+            {{ (total.reduce >= 0 ? '-' : '+') + (Math.abs(total.ratio) * 100).toFixed(2) + '%' }}
+          </span>
+        </p>
         <el-button v-if="total.error > 0" type="warning" @click="handleRetryFailed">重试失败</el-button>
-        <el-button type="primary" @click="handleReplaceAll" :disabled="!total.complete">覆盖原图</el-button>
+        <el-button type="primary" @click="handleReplaceAll" :disabled="!total.complete || !total.replaceable">覆盖原图</el-button>
         <el-button type="primary" @click="handleCopyAll" :disabled="!total.complete">复制所有</el-button>
       </div>
     </template>
   </div>
 </template>
 
-<style lang="scss" scoped>
-.compress-list {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-
-  &__empty {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    align-items: center;
-    gap: 16px;
-    color: var(--el-text-color-regular);
-  }
-
-  &__list {
-    flex: 1;
-    overflow-y: auto;
-    padding-bottom: 10px;
-
-    &::-webkit-scrollbar {
-      display: none;
-    }
-  }
-
-  &__total {
-    position: relative;
-    height: 50px;
-    display: flex;
-    align-items: center;
-    padding: 0 10px;
-    color: var(--el-text-color-primary);
-
-    // 统计块不被挤压换行，弹性空间全部给进度行
-    > * {
-      flex-shrink: 0;
-    }
-
-    &:before {
-      content: '';
-      position: absolute;
-      left: 0;
-      top: 0;
-      width: v-bind(progress);
-      height: 5px;
-      border-radius: 2px;
-      background: #90caf9;
-      transition: width 0.5s;
-    }
-
-    &__progress {
-      flex: 1 1 0;
-      min-width: 0;
-      overflow: hidden;
-    }
-    div p span:first-child {
-      display: inline-block;
-      width: 4em;
-    }
-
-    p {
-      white-space: nowrap;
-
-      span {
-        padding: 0 8px;
-
-        &.blue {
-          color: var(--el-color-primary);
-        }
-
-        &.green {
-          color: var(--el-color-success);
-        }
-
-        &.red {
-          color: var(--el-color-danger);
-        }
-      }
-    }
-  }
+<style scoped>
+.compress-list__scroll::-webkit-scrollbar {
+  display: none;
+}
+/* 顶部总进度条 */
+.compress-list__total::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: v-bind(progress);
+  height: 5px;
+  border-radius: 2px;
+  background: #90caf9;
+  transition: width 0.5s;
 }
 </style>
 
@@ -137,7 +76,6 @@ import { computed, nextTick, onMounted, PropType } from 'vue';
 import { Action, ElMessage, ElMessageBox } from 'element-plus';
 
 import compressItem from './compress-item.vue';
-import Icon from './icon.vue';
 import { compressImage } from '../apis/tinypng';
 import { bytes, Queue, resolveTargets } from '../utils';
 
@@ -163,6 +101,7 @@ const total = computed(() => {
   const error = props.modelValue.images.filter(it => it.compress?.error).length;
   const canceled = props.modelValue.images.filter(it => it.compress?.canceled).length;
   const totalCount = props.modelValue.images.length;
+  const replaceable = props.modelValue.images.filter(it => it.compress?.progress === 1 && !it.compress?.replaced).length;
   return {
     progress: progress && progress / totalCount,
     success,
@@ -172,6 +111,7 @@ const total = computed(() => {
     totalSize,
     totalSurplus,
     complete: success + error + canceled === totalCount && success > 0,
+    replaceable,
   };
 });
 
@@ -230,6 +170,18 @@ onMounted(async () => {
   await queue.finish();
 });
 
+/** 空批次点击上传：showOpenDialog 选文件/文件夹，复用 preload 扫描分发链路（macOS 上选文件与选目录无法同时） */
+function handleUpload() {
+  const files = utools.showOpenDialog({ properties: ['openFile', 'openDirectory', 'multiSelections'] });
+  if (!files?.length) return;
+  window.preload!.handlePluginEnter({
+    code: 'upload',
+    type: 'files',
+    from: 'main',
+    payload: files.map(p => ({ isFile: true, isDirectory: false, name: p.split(/[\\/]/).pop()!, path: p }))
+  });
+}
+
 async function handleRetryFailed() {
   const queue = new Queue(3);
   for (let i = 0; i < props.modelValue.images.length; i++) {
@@ -255,8 +207,17 @@ async function handleCopyAll() {
   utools.copyFile(files) ? ElMessage.success('复制成功！') : ElMessage.error('复制失败！');
 }
 
+/** 单条目覆盖成功后标记，禁止重复覆盖（原文件已处理） */
+async function handleReplaced(idx: number) {
+  await updateItem(idx, { compress: { replaced: true } });
+}
+
 async function handleReplaceAll() {
-  const done = props.modelValue.images.filter(it => it.compress.progress === 1);
+  const doneIdx = props.modelValue.images
+    .map((it, idx) => (it.compress.progress === 1 && !it.compress.replaced ? idx : -1))
+    .filter(idx => idx >= 0);
+  if (!doneIdx.length) return;
+  const done = doneIdx.map(idx => props.modelValue.images[idx]);
   const converted = done.filter(it => {
     const outExt = (it.compress.path?.match(/\.([^.]+)$/) || [])[1]?.toLowerCase();
     const srcExt = (it.name.match(/\.([^.]+)$/) || [])[1]?.toLowerCase();
@@ -272,7 +233,10 @@ async function handleReplaceAll() {
   if (result !== 'confirm') return;
   await window
     .preload!.replaceFiles(done.map(it => [it.compress.path!, it.path]))
-    .then(() => ElMessage.success('覆盖成功！'))
-    .catch(error => ElMessage.success(error));
+    .then(async () => {
+      for (const idx of doneIdx) await updateItem(idx, { compress: { replaced: true } });
+      ElMessage.success('覆盖成功！');
+    })
+    .catch(error => ElMessage.error(error?.message ?? String(error)));
 }
 </script>

@@ -1,125 +1,50 @@
 <template>
-  <div class="compress-item">
-    <img v-if="!previewFailed" :src="fileUrl" :alt="data.name" @error="previewFailed = true" />
-    <span v-else class="compress-item__fallback">{{ ext }}</span>
-    <p>{{ data.name }}<template v-if="targetName && targetName !== data.name"> → {{ targetName }}</template></p>
-    <span>{{ bytes(data.size) }}</span>
-    <span>{{ data.compress?.size ? bytes(data.compress.size) : '-' }}</span>
-    <span v-if="sizeDelta" :class="sizeDelta.startsWith('+') ? 'red' : 'green'">{{ sizeDelta }}</span>
-    <span v-else>-</span>
+  <div class="compress-item even:bg-[var(--el-fill-color-dark)] relative flex h-[56px] items-center px-[20px] text-[var(--el-text-color-primary)]">
+    <img v-if="!previewFailed" :src="fileUrl" :alt="data.name" @error="previewFailed = true" class="h-[30px] w-[30px] object-contain" />
+    <span v-else class="inline-flex h-[30px] w-[30px] items-center justify-center rounded-[4px] bg-[var(--el-fill-color)] text-[10px] text-secondary">{{ ext }}</span>
+    <p class="flex-1 pl-[20px]">{{ data.name }}<template v-if="targetName && targetName !== baseName"> → {{ targetName }}</template></p>
+    <span class="w-[90px] text-center">{{ bytes(data.size) }}</span>
+    <span class="w-[90px] text-center">{{ data.compress?.size ? bytes(data.compress.size) : '-' }}</span>
+    <span v-if="sizeDelta" class="w-[90px] text-center" :class="sizeDelta.startsWith('+') ? 'text-danger' : 'text-success'">{{ sizeDelta }}</span>
+    <span v-else class="w-[90px] text-center">-</span>
     <button
-      class="compress-item__btn"
+      class="mx-1 p-[5px] text-[22px]"
       :disabled="data.compress.progress === 1 || data.compress.canceled || data.compress.error"
       @click="$emit('cancel')"
     >
-      <icon name="cancel" />
+      <i class="i-mdi-close-circle-outline" />
     </button>
-    <button class="compress-item__btn" :disabled="data.compress.progress < 1" @click="handleCopy">
-      <icon name="copy" />
+    <button class="mx-1 p-[5px] text-[22px]" :disabled="data.compress.progress < 1" @click="handleCopy">
+      <i class="i-mdi-content-copy" />
     </button>
-    <button class="compress-item__btn" :disabled="data.compress.progress < 1" @click="handleReplace">
-      <icon name="image-replace" />
+    <button class="mx-1 p-[5px] text-[22px]" :disabled="data.compress.progress < 1 || data.compress.replaced" @click="handleReplace">
+      <i class="i-mdi-image-sync-outline" />
     </button>
 
-    <div class="compress-item__error" v-if="data.compress.error || data.compress.canceled">
+    <div
+      v-if="data.compress.error || data.compress.canceled"
+      class="absolute inset-0 z-2 flex flex-col items-center justify-center bg-black/70 text-#ccc [&>button]:text-[22px] [&>button]:text-#ccc [&>p]:leading-[1.5]"
+    >
       <p>{{ data.compress.canceled ? '已取消' : data.compress.msg }}</p>
       <button @click="$emit('refresh')">
-        <icon name="refresh" />
+        <i class="i-mdi-sync" />
       </button>
     </div>
   </div>
 </template>
 
-<style lang="scss" scoped>
-.compress-item {
-  position: relative;
-  height: 56px;
-  display: flex;
-  align-items: center;
-  padding: 0 20px;
-  color: var(--el-text-color-primary);
-
-  &:nth-child(2n) {
-    background: var(--el-fill-color-dark);
-  }
-
-  &:before {
-    content: '';
-    position: absolute;
-    left: 0;
-    bottom: 0;
-    width: v-bind(progress);
-    height: 4px;
-    border-radius: 2px;
-    background: linear-gradient(to right, #4ae3e7 33.3vw, #29a9ef 33.4vw, #29a9ef 66.3vw, #0b73f7 66.4vw);
-    transition: width 0.5s;
-  }
-
-  > img {
-    width: 30px;
-    height: 30px;
-    object-fit: contain;
-  }
-
-  &__fallback {
-    width: 30px;
-    height: 30px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 10px;
-    color: var(--el-text-color-secondary);
-    background: var(--el-fill-color);
-    border-radius: 4px;
-  }
-
-  > p {
-    flex: 1;
-    padding-left: 20px;
-  }
-
-  > span {
-    width: 90px;
-    text-align: center;
-  }
-
-  .green {
-    color: var(--el-color-success);
-  }
-
-  .red {
-    color: var(--el-color-danger);
-  }
-
-  &__btn {
-    padding: 5px;
-    margin: 0 4px;
-    font-size: 22px;
-  }
-
-  &__error {
-    position: absolute;
-    left: 0;
-    top: 0;
-    z-index: 2;
-    width: 100%;
-    height: 100%;
-    background: rgba(0, 0, 0, 0.7);
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    align-items: center;
-    color: #ccc;
-
-    p {
-      line-height: 1.5;
-    }
-
-    button {
-      font-size: 22px;
-      color: #ccc;
-    }
-  }
+<style scoped>
+/* 单条目进度条 */
+.compress-item::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: v-bind(progress);
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, #4ae3e7 33.3vw, #29a9ef 33.4vw, #29a9ef 66.3vw, #0b73f7 66.4vw);
+  transition: width 0.5s;
 }
 </style>
 
@@ -128,17 +53,17 @@ import { computed, PropType, ref } from 'vue';
 import { Action, ElMessage, ElMessageBox } from 'element-plus';
 
 import { bytes } from '../utils';
-import Icon from './icon.vue';
 
 const props = defineProps({
   data: { type: Object as PropType<TinypngConfig.List.Image>, required: true }
 });
 
-defineEmits(['cancel', 'refresh']);
+const emit = defineEmits(['cancel', 'refresh', 'replaced']);
 
 const progress = computed(() => (props.data.compress?.progress ?? 0) * 100 + '%');
 
-/** 转换格式时产物与原名不同，提示实际落盘文件名 */
+/** 转换格式时产物扩展名变化，提示实际落盘文件名；按 basename 对比，目录前缀不计 */
+const baseName = computed(() => props.data.name.split(/[\\/]/).pop());
 const targetName = computed(() => props.data.compress.path?.split(/[\\/]/).pop());
 
 /** JXL 等格式 webview 解不了，缩略图降级为扩展名占位块 */
@@ -171,7 +96,10 @@ async function handleReplace() {
 
   await window
     .preload!.replaceFiles([[props.data.compress.path!, props.data.path]])
-    .then(() => ElMessage.success('覆盖成功！'))
-    .catch(error => ElMessage.success(error));
+    .then(() => {
+      emit('replaced');
+      ElMessage.success('覆盖成功！');
+    })
+    .catch(error => ElMessage.error(error?.message ?? String(error)));
 }
 </script>
