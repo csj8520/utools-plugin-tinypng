@@ -9,7 +9,7 @@ uTools 插件：tinypng 压缩/转格式。Vue 3 + Vite + element-plus 渲染层
 - 格式全表在 `src/formats.ts`（`FORMATS`，渲染层与 preload 共用）：输入正则 `imageReg`、后缀与 mime 互查（`EXT_MIME`/`MIME_EXT`/`mimeOf`）、格式 radio 选项、拖入提示文案都由它派生；plugin.json 里 6 个 files matcher 是同一清单的手写版，新增格式要一并改。JXL 缩略图 webview 解不了（Chromium 已移除），item 用扩展名占位块降级
 - 入口驱动（plugin.json 静态 6 features；动态 `setFeature` 要插件先运行过才生效，故不用）：主入口 `tinypng` + 5 个转换入口 `tinypng-to<后缀>`，均配 文件+目录+窗口 matcher；转换入口另有「压缩为 XX」关键词，关键词进入时（无文件）preload 也推一个空批次，渲染层 `addBatch` 给占位批次预设格式；preload 按 code 反查格式表得到 `convert`
 - 主入口必须有自己的关键词指令（`tinypng`/`压缩图片`，实测踩过）：主入口无关键词时，搜索会默认匹配到第二个 feature（转换入口），第一个 feature 反而进不去
-- 交互「拖入即压」：转换入口进来固定格式直接压；任意时刻至少保留一个批次（空批次占位内含拖放提示与格式 radio，在 compress-list 里渲染），拖入内容原位替换触发压缩；空批次 icon 可点击 `utools.showOpenDialog` 上传（macOS 上选文件与选目录无法同时，退化为只能选文件）；拖放、Ctrl+V 粘贴、点击上传三个入口都由 App.vue `ingest` 交 `preload.collect(paths)` 扫描成批次，再经 `addBatch` 放进窗口（空路径如截图被 collect 忽略）；tab 加号新建占位、空 tab 可关闭（删到 0 自动补占位）；非空会话往窗口拖入继承当前 tab 格式；并发 3（utils Queue），>20 张弹确认（接口限流）。批次列表 `:key` 用 date，占位被替换时强制重建组件触发自动压缩
+- 交互「拖入即压」：转换入口进来固定格式直接压；任意时刻至少保留一个批次（空批次占位内含拖放提示与格式 radio，在 compress-list 里渲染），拖入内容原位替换触发压缩；空批次 icon 可点击 `utools.showOpenDialog` 上传（macOS 上选文件与选目录无法同时，退化为只能选文件）；拖放、点击上传都由 App.vue `ingest` 交 `preload.collect(paths)` 扫描成批次，再经 `addBatch` 放进窗口（空路径如截图被 collect 忽略）；粘贴不自建通道，主窗口内 Ctrl+V 由 uTools 核心的 onPluginEnter(files) 推批次，分离窗口内粘贴无效果（见已知坑）；tab 加号新建占位、空 tab 可关闭（删到 0 自动补占位）；非空会话往窗口拖入继承当前 tab 格式；并发 3（utils Queue），>20 张弹确认（接口限流）。批次列表 `:key` 用 date，占位被替换时强制重建组件触发自动压缩
 - 状态模型：批次对象由 App 创建，以 `list` prop 原样传给 compress-list，后者直接改条目字段驱动视图（不走 v-model 克隆）；压缩在 compress-list 挂载时启动，已分配过产物路径或已判冲突的条目不再处理，组件重建不会重复压缩
 - 产物命名不做自动避让（`utils.resolveTargets` 只做检测）：同名输入将产出同名产物（如 `1.jpg`、`1.jxl` 都转 webp）时，冲突条目拒绝压缩（`compress.conflict` 记原因，覆盖层展示、不可重试），弹窗列出冲突，其余条目正常压缩；冲突不占进度分母、计入失败数。比较不区分大小写；目标后缀与原后缀只差大小写（`IMG.JPG` 转 jpeg）时保留原名
 - 「覆盖原图」语义 = 删原写新：单条与批量共用 compress-list `replaceImages`，落盘在 preload `replaceFiles`（产物以自己的文件名放进原图目录，扩展名变化时 unlink 原文件，已删过则跳过）；覆盖成功置 `compress.replaced`，按钮据此禁用，确认弹窗只统计未覆盖的条目。转换改名的产物若与目标目录已有文件同名（preload `existingTargets` 检测），先弹窗让用户选 覆盖/跳过（批量统一选择，关闭=取消整个操作，跳过的条目保持可再覆盖）
@@ -34,7 +34,7 @@ uTools 插件：tinypng 压缩/转格式。Vue 3 + Vite + element-plus 渲染层
 
 ## 已知坑
 
-- `utools-api-types` v8：`onPluginEnter` 无 `'drop'` 类型，页面内拖放也走 `type: 'files'` + `MatchFile[]`（含 `isFile/isDirectory/name/path`、必填 `from`）。只有 preload 的 `onPluginEnter` 回调处理它；页面内的拖放/粘贴/上传直接把路径数组交给 `preload.collect`
+- `utools-api-types` v8：`onPluginEnter` 无 `'drop'` 类型，文件入口统一 `type: 'files'` + `MatchFile[]`（含 `isFile/isDirectory/name/path`、必填 `from`）。Ctrl+V 粘贴文件（日志实测）：分离独立窗口只触发页面 DOM paste；留在主窗口时页面 DOM paste 与 onPluginEnter(files) 都发，自建 paste 通道会出两个批次 → 页面不挂 paste 监听，主窗口内粘贴走核心入口通道，分离窗口内粘贴无效果
 - macOS/Windows 文件系统默认不区分大小写，`1.JPG` 与 `1.jpg` 是同一个文件：「先写产物再删原图」遇到只差大小写的改名，会把刚写的产物一起删掉（实测目录被清空）。所以产物命名在这种情况保留原名（见 `utils.resolveTargets`），同名检测也要按小写比较
 - 拖入文件的路径直接用 DOM `File.path`（uTools 的 Electron 仍保留该属性，已实测）；`electron.webUtils` 在 uTools preload 中拿不到（undefined），`src/types.d.ts` 里给 `File` 声明了 `path` 字段
 - `typescript` 装别名 `"typescript": "npm:typescript-native-bridge@latest"`（tsgo 桥接的 drop-in TS fork，保留 `lib/tsc`，vue-tsc@3 可用）；直接装 `typescript@7` 没有 `./lib/tsc` 导出，vue-tsc 启动即 `ERR_PACKAGE_PATH_NOT_EXPORTED`。ncu 升级时注意保留别名写法

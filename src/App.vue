@@ -82,7 +82,7 @@ function handleBatch(e: Event) {
   addBatch((e as CustomEvent<TinypngConfig.List>).detail);
 }
 
-/** 拖放、粘贴、点击上传共用：交 preload 扫描成批次，再放进当前窗口 */
+/** 拖放、点击上传共用：交 preload 扫描成批次，再放进当前窗口 */
 async function ingest(paths: string[]) {
   const batch = await window.preload!.collect(paths);
   if (batch.images.length) await addBatch(batch);
@@ -93,23 +93,13 @@ function handleDrop(e: DragEvent) {
   ingest(Array.from(e.dataTransfer?.files || [], file => file.path));
 }
 
-/** 资源管理器里复制的文件 Ctrl+V 直接进批次；截图等没有真实路径的剪贴板内容照常处理 */
-function handlePaste(e: ClipboardEvent) {
-  const paths = Array.from(e.clipboardData?.files || [], file => file.path).filter(Boolean);
-  if (!paths.length) return;
-  e.preventDefault();
-  ingest(paths);
-}
-
 onMounted(() => {
   window.addEventListener(window.preload!.BATCH_EVENT, handleBatch);
-  window.addEventListener('paste', handlePaste);
   // 至少保留一个批次占位
   if (!configs.value.list.length) createPlaceholder();
 });
 
 onUnmounted(() => {
   window.removeEventListener(window.preload!.BATCH_EVENT, handleBatch);
-  window.removeEventListener('paste', handlePaste);
 });
 </script>
