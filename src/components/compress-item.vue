@@ -1,7 +1,7 @@
 <template>
   <div class="compress-item even:bg-[var(--el-fill-color-dark)] relative flex h-[56px] items-center px-[20px] text-[var(--el-text-color-primary)]">
     <img v-if="!previewFailed" :src="fileUrl" :alt="data.name" @error="previewFailed = true" class="h-[30px] w-[30px] object-contain" />
-    <span v-else class="inline-flex h-[30px] w-[30px] items-center justify-center rounded-[4px] bg-[var(--el-fill-color)] text-[10px] text-secondary">{{ ext }}</span>
+    <span v-else class="inline-flex h-[30px] w-[30px] items-center justify-center rounded-[4px] bg-[var(--el-fill-color-dark)] text-[10px] text-secondary">{{ ext }}</span>
     <!-- min-w-0 让文件名成为唯一可收缩的列，否则长名会挤压体积列和按钮；anywhere 让没有断点的长名也能折到第二行 -->
     <p class="min-w-0 flex-1 pl-[20px] line-clamp-2 [overflow-wrap:anywhere]">{{ data.name }}<template v-if="targetName && targetName !== baseName"> → {{ targetName }}</template></p>
     <span class="w-[90px] text-center">{{ bytes(data.size) }}</span>

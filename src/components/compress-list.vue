@@ -9,10 +9,17 @@
         <i class="i-mdi-cloud-upload-outline text-[60px] transition-colors duration-300 group-hover:text-primary" />
       </div>
       <p>拖放图片或文件夹至此，或点击上传</p>
-      <el-radio-group v-model="convertModel">
-        <el-radio-button value="">原格式</el-radio-button>
-        <el-radio-button v-for="f in FORMATS" :key="f.mime" :value="f.mime">{{ f.label }}</el-radio-button>
-      </el-radio-group>
+      <div class="flex items-center gap-2">
+        <button
+          v-for="opt in options"
+          :key="opt.value"
+          class="h-[30px] cursor-pointer rounded-full border-none px-[16px] text-sm transition-colors duration-300"
+          :class="convertModel === opt.value ? 'bg-primary text-white' : 'bg-[var(--el-fill-color-dark)] text-secondary hover:text-primary'"
+          @click="convertModel = opt.value"
+        >
+          {{ opt.label }}
+        </button>
+      </div>
     </div>
     <template v-else>
       <div class="compress-list__scroll flex-1 overflow-y-auto pb-[10px]">
@@ -87,6 +94,9 @@ const convertModel = computed({
   get: () => props.list.convert ?? '',
   set: convert => (props.list.convert = convert),
 });
+
+/** 空批次的格式选项：原格式 + 全部目标格式 */
+const options = [{ label: '原格式', value: '' }, ...FORMATS.map(f => ({ label: f.label, value: f.mime }))];
 
 const total = computed(() => {
   const images = props.list.images;

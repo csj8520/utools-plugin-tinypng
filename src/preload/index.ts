@@ -2,7 +2,7 @@ import path from 'path';
 import fs from 'fs/promises';
 
 import { FORMATS, imageReg } from '../formats';
-import { excludeDirReg, find } from './utils';
+import { excludeDirReg, find, SCAN_LIMIT } from './utils';
 
 const tempPath = path.join(utools.getPath('temp'), 'utools.tinypng');
 
@@ -13,12 +13,26 @@ export const BATCH_EVENT = 'tinypng-batch';
 export async function collect(paths: string[], convert?: string): Promise<TinypngConfig.List> {
   // 剪贴板里的截图等没有真实路径，直接忽略
   paths = paths.filter(Boolean);
+  // 误拖大批文件：直接拒绝，避免逐个 stat
+  const empty: TinypngConfig.List = { date: Date.now(), images: [], tempdir: '', convert };
+  if (paths.length > SCAN_LIMIT) {
+    utools.showNotification(`单次最多处理 ${SCAN_LIMIT} 张，请分批`);
+    return empty;
+  }
   const date = Date.now();
   const list: TinypngConfig.List = { date, images: [], tempdir: path.join(tempPath, String(date)), convert };
+  let overLimit = false;
   for (const p of paths) {
     // 目录内的图片命名为「目录名/相对路径」，产物随之保留目录结构
     const basedir = path.dirname(p);
-    for (const img of await find(p, imageReg, excludeDirReg)) {
+    const imgs = await find(p, imageReg, excludeDirReg);
+    // 误拖了超大目录（如根目录）：跳过并提示，避免整树递归卡死
+    if (!imgs) {
+      overLimit = true;
+      utools.showNotification(`「${path.basename(p)}」目录过大，已跳过`);
+      continue;
+    }
+    for (const img of imgs) {
       const name = img.replace(basedir, '').replace(path.sep, '');
       const dup = list.images.find(it => it.path === img || it.name === name);
       // 同一文件重复出现（文件与其所在目录一起拖）直接去重；名称重复的产物会在临时目录互相覆盖，提示后跳过
@@ -30,8 +44,13 @@ export async function collect(paths: string[], convert?: string): Promise<Tinypn
       list.images.push({ name, path: img, size: (await fs.stat(img)).size, compress: { progress: 0 } });
     }
   }
-  // 拖了文件/文件夹但没有任何可压缩图片时给反馈，避免像插件坏了
-  if (paths.length && !list.images.length) utools.showNotification('未找到可压缩的图片');
+  // 目录展开后的总量兜底：多个未超限的目录累加也可能超限
+  if (list.images.length > SCAN_LIMIT) {
+    utools.showNotification(`单次最多处理 ${SCAN_LIMIT} 张，请分批`);
+    return empty;
+  }
+  // 拖了文件/文件夹但没有任何可压缩图片时给反馈，避免像插件坏了；超限跳过已有专属提示，不再叠加
+  if (paths.length && !list.images.length && !overLimit) utools.showNotification('未找到可压缩的图片');
   return list;
 }
 
