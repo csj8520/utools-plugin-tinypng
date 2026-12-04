@@ -2,18 +2,25 @@
 
 ## 仿照官方 `图片压缩` 重新实现 UI 及交互
 
-> 利用 [https://tinypng.com/](https://tinypng.com/) web api 压缩图片 支持 png | jpg | webp
+> 利用 [https://tinypng.com/](https://tinypng.com/) web api 压缩图片与格式转换，支持 png | jpg | jpeg | webp | avif | jxl
 
 ## 如何使用
 
 下载 [utools](https://u.tools/) 搜索插件 `tinypng压缩图片`
 
-![screenshot](./doc/screenshot.png)
-![screenshot](./doc/screenshot2.png)
+![screenshot](./doc/screenshot.webp)
+![screenshot](./doc/screenshot2.webp)
 
 ## 版本记录
 
 [See Releases](https://github.com/csj8520/utools-plugin-tinypng/releases)
+
+### 2.1.0
+
+- 新增格式转换（avif / webp / png / jpg / jxl）
+- 同名冲突提示，覆盖前可选覆盖或跳过
+- 单批次上限 100 张，误拖超大目录不再卡死
+- 界面优化：列表总计栏、超长文件名两行省略
 
 ### 2.0.0
 
