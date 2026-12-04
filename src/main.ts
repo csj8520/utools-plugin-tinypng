@@ -15,7 +15,8 @@ function handleError(error: any) {
   console.error('error: ', error);
   ElNotification({
     title: 'Error',
-    message: String(error),
+    // Vue 之外的运行时错误是 ErrorEvent，String() 只能得到 [object ErrorEvent]
+    message: error?.message ?? String(error),
     type: 'error'
   });
 }

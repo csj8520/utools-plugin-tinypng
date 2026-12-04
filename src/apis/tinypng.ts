@@ -4,6 +4,8 @@
 // - UA 由 webview 自带（store 校验浏览器 UA，非浏览器 UA 会 403，无需手动设置）
 import axios from 'axios';
 
+import { mimeOf } from '../formats';
+
 export interface StoreResult {
   error?: string;
   message?: string;
@@ -22,15 +24,6 @@ export interface ProcessResult {
   height: number;
   url: string;
 }
-
-const MIME: Record<string, string> = {
-  png: 'image/png',
-  jpg: 'image/jpeg',
-  jpeg: 'image/jpeg',
-  webp: 'image/webp',
-  avif: 'image/avif',
-  jxl: 'image/jxl',
-};
 
 export interface CompressOptions {
   input: string;
@@ -57,7 +50,7 @@ export async function compressImage({ input, output, convert, signal, onProgress
   onProgress?.(0.4);
   if (uploaded.error) throw new Error(uploaded.message || uploaded.error);
 
-  const originalType = MIME[input.split('.').pop()!.toLowerCase()] || 'application/octet-stream';
+  const originalType = mimeOf(input) || 'application/octet-stream';
   const processed = await axios
     .post<ProcessResult>(
       'https://tinypng.com/backend/opt/process',
@@ -79,5 +72,5 @@ export async function compressImage({ input, output, convert, signal, onProgress
     onDownloadProgress: e => onProgress?.(0.5 + (e.total ? e.loaded / e.total : 0.5) * 0.5),
   });
   await window.preload!.writeFile(output, data);
-  return { size: processed.size, type: processed.type, width: processed.width, height: processed.height, url: processed.url };
+  return { size: processed.size };
 }

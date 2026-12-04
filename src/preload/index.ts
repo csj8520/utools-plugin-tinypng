@@ -1,103 +1,57 @@
 import path from 'path';
 import fs from 'fs/promises';
-import { createReadStream, createWriteStream } from 'fs';
 
-import { find, imageReg, excludeDirReg } from './utils';
+import { FORMATS, imageReg } from '../formats';
+import { excludeDirReg, find } from './utils';
 
 const tempPath = path.join(utools.getPath('temp'), 'utools.tinypng');
 
-/** 转换入口 feature.code → 目标格式 mime */
-const CODE_CONVERT: Record<string, string> = {
-  'tinypng-towebp': 'image/webp',
-  'tinypng-tojpeg': 'image/jpeg',
-  'tinypng-topng': 'image/png',
-  'tinypng-toavif': 'image/avif',
-  'tinypng-tojxl': 'image/jxl',
-};
+/** preload 向渲染层推送批次的窗口事件名 */
+export const BATCH_EVENT = 'tinypng-batch';
 
-export async function handlePluginEnter({ code, type, payload }: Parameters<Parameters<typeof utools.onPluginEnter>[0]>[0]) {
+/** 扫描路径组装批次：图片后缀的文件直接收，目录递归收集；临时产物目录按批次时间戳隔离 */
+export async function collect(paths: string[], convert?: string): Promise<TinypngConfig.List> {
+  // 剪贴板里的截图等没有真实路径，直接忽略
+  paths = paths.filter(Boolean);
+  const date = Date.now();
+  const list: TinypngConfig.List = { date, images: [], tempdir: path.join(tempPath, String(date)), convert };
+  for (const p of paths) {
+    // 目录内的图片命名为「目录名/相对路径」，产物随之保留目录结构
+    const basedir = path.dirname(p);
+    for (const img of await find(p, imageReg, excludeDirReg)) {
+      const name = img.replace(basedir, '').replace(path.sep, '');
+      const dup = list.images.find(it => it.path === img || it.name === name);
+      // 同一文件重复出现（文件与其所在目录一起拖）直接去重；名称重复的产物会在临时目录互相覆盖，提示后跳过
+      if (dup?.path === img) continue;
+      if (dup) {
+        utools.showNotification(`此文件名已被占用：“${name}” 跳过处理`);
+        continue;
+      }
+      list.images.push({ name, path: img, size: (await fs.stat(img)).size, compress: { progress: 0 } });
+    }
+  }
+  // 拖了文件/文件夹但没有任何可压缩图片时给反馈，避免像插件坏了
+  if (paths.length && !list.images.length) utools.showNotification('未找到可压缩的图片');
+  return list;
+}
+
+utools.onPluginEnter(async ({ code, type, payload }) => {
   try {
-    console.log('tempPath: ', tempPath);
-    console.log('code, type, payload: ', code, type, payload);
-
-    const stat = await fs.stat(tempPath).catch(() => null);
-    if (!stat?.isDirectory()) await fs.mkdir(tempPath, { recursive: true });
-
-    const date = Date.now();
-    const config: TinypngConfig.List = {
-      date,
-      images: [],
-      tempdir: path.join(tempPath, String(date)),
-      // 转换入口预设目标格式；主入口/drop 进来为 undefined，由渲染层决定（空态选择或继承会话）
-      convert: CODE_CONVERT[code],
-    };
-
-    const paths: string[] = [];
-    if (type === 'files') {
-      paths.push(...(payload as MatchFile[]).filter(it => it.path).map(it => it.path));
-    } else if (type === 'window') {
-      const curentDir = await utools.readCurrentFolderPath().catch(() => null);
-      if (curentDir) paths.push(curentDir);
-    }
-
-    for (const it of paths) {
-      if (excludeDirReg.test(it)) continue;
-      const fileType = await fs.stat(it).catch(() => null);
-      const images: string[] = [];
-      let basedir: string = '';
-
-      if (fileType?.isFile()) {
-        if (!imageReg.test(it)) continue;
-        images.push(it);
-        basedir = path.dirname(it);
-      } else if (fileType?.isDirectory()) {
-        basedir = path.dirname(it);
-        images.push(...(await find(it, imageReg, excludeDirReg)));
-      }
-
-      for (const img of images) {
-        const name = img.replace(basedir, '').replace(path.sep, '');
-        const nameExist = config.images.some(it => it.name === name);
-        if (nameExist) {
-          utools.showNotification(`此文件名已被占用：“${name}” 跳过处理`);
-          continue;
-        }
-        config.images.push({
-          name,
-          path: img,
-          size: (await fs.stat(img)).size,
-          compress: { progress: 0 },
-        });
-      }
-    }
-    if (config.images.length === 0) {
-      // 关键词进入转换入口：没有文件也分发，让渲染层给占位批次预设格式
-      if (CODE_CONVERT[code]) {
-        window.dispatchEvent(new CustomEvent('tinyping-compression', { detail: { ...config, images: [] } }));
-      } else if (paths.length > 0) {
-        // 拖了文件/文件夹但没有任何可压缩图片时给反馈，避免像插件坏了
-        utools.showNotification('未找到可压缩的图片');
-      }
-      return;
-    }
-
-    window.dispatchEvent(new CustomEvent('tinyping-compression', { detail: config }));
+    // 转换入口（tinypng-tojpeg 等）按 code 预设目标格式
+    const convert = FORMATS.find(f => f.exts.some(ext => code === `tinypng-to${ext}`))?.mime;
+    const paths =
+      type === 'files' ? (payload as MatchFile[]).map(it => it.path) : type === 'window' ? [await utools.readCurrentFolderPath().catch(() => '')] : [];
+    const list = await collect(paths, convert);
+    // 关键词进入转换入口时没有文件，也推一个空批次，让渲染层给占位批次预设格式
+    if (list.images.length || (!paths.length && convert)) window.dispatchEvent(new CustomEvent(BATCH_EVENT, { detail: list }));
   } catch (error) {
     utools.showNotification(String(error));
   }
-}
-
-utools.onPluginEnter(handlePluginEnter);
+});
 
 utools.onPluginOut(async exit => {
-  if (!exit) return;
   // 插件退出后清理缓存
-  const dir = await fs.readdir(tempPath);
-  for (const name of dir) {
-    const file = path.join(tempPath, name);
-    const stat = await fs.stat(file);
-    stat.isFile() ? await fs.unlink(file) : await fs.rm(file, { recursive: true });
-  }
+  if (exit) await fs.rm(tempPath, { recursive: true, force: true });
 });
 
 export async function readDir(p: string) {
@@ -105,12 +59,27 @@ export async function readDir(p: string) {
   return files.map(it => path.join(p, it));
 }
 
+const exists = (p: string) => fs.stat(p).then(() => true, () => false);
+
+/** 覆盖的落盘位置：产物以自己的文件名放进原图所在目录（转换格式时文件名会变） */
+const targetOf = ([from, to]: [string, string]) => path.join(path.dirname(to), path.basename(from));
+
+/** 转换改名的产物可能与目标目录里已有的文件同名。返回「目标位置已有文件」的下标 → 该文件名，供渲染层让用户决定覆盖或跳过 */
+export async function existingTargets(files: [string, string][]): Promise<Record<number, string>> {
+  const result: Record<number, string> = {};
+  for (let i = 0; i < files.length; i++) {
+    const target = targetOf(files[i]);
+    if (target !== files[i][1] && (await exists(target))) result[i] = path.basename(target);
+  }
+  return result;
+}
+
 /** 覆盖原图：from 是临时产物（可能已转换格式），落盘到 to 同目录同名文件；扩展名变化时删除原文件（已删过则跳过，重复覆盖安全） */
 export async function replaceFiles(files: [string, string][]) {
-  for (const [from, to] of files) {
-    const target = path.join(path.dirname(to), path.basename(from));
-    await new Promise((res, rej) => createReadStream(from).pipe(createWriteStream(target)).on('close', res).on('error', rej));
-    if (target !== to) await fs.unlink(to).catch((e: { code?: string }) => { if (e?.code !== 'ENOENT') throw e; });
+  for (const file of files) {
+    const target = targetOf(file);
+    await fs.copyFile(file[0], target);
+    if (target !== file[1]) await fs.unlink(file[1]).catch((e: { code?: string }) => { if (e.code !== 'ENOENT') throw e; });
   }
 }
 

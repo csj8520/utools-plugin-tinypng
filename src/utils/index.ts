@@ -1,3 +1,5 @@
+import { MIME_EXT } from '../formats';
+
 export function bytes(bytes: number) {
   const sign = bytes < 0 ? '-' : '';
   const n = Math.abs(bytes);
@@ -8,29 +10,29 @@ export function bytes(bytes: number) {
   return `${sign}${(n / Math.pow(k, i)).toFixed(2)} ${sizes[i]}`;
 }
 
-const MIME_EXT: Record<string, string> = {
-  'image/webp': '.webp',
-  'image/jpeg': '.jpg',
-  'image/png': '.png',
-  'image/avif': '.avif',
-  'image/jxl': '.jxl',
-};
-
-/** 计算压缩产物文件名（保留子目录前缀）；转换格式时批内同名目标（如 1.png 与 1.jpg 都转 webp）自动 -2、-3 递增避让 */
-export function resolveTargets(names: string[], convert?: string): string[] {
+/** 计算压缩产物的相对路径（保留子目录前缀）；产物同名时记入 conflicts（下标 → 原因），由调用方拦截提示 */
+export function resolveTargets(names: string[], convert?: string): { targets: string[]; conflicts: Map<number, string> } {
   const ext = convert && MIME_EXT[convert];
-  if (!ext) return names;
-  const used = new Set<string>();
-  return names.map(name => {
-    const sep = Math.max(name.lastIndexOf('/'), name.lastIndexOf('\\'));
-    const dir = sep >= 0 ? name.slice(0, sep + 1) : '';
-    const base = name.slice(dir.length).replace(/\.[^.]+$/, '');
-    let target = `${base}${ext}`;
-    let n = 1;
-    while (used.has(target)) target = `${base}-${++n}${ext}`;
-    used.add(target);
-    return dir + target;
+  if (!ext) return { targets: names, conflicts: new Map() };
+
+  const claimed = new Map<string, number>();
+  const targets: string[] = [];
+  const conflicts = new Map<number, string>();
+  names.forEach((name, i) => {
+    // 目标后缀与原后缀只差大小写（IMG.JPG 转 jpeg）时保留原名：不区分大小写的文件系统上两者是同一个文件
+    const target = name.toLowerCase().endsWith(ext) ? name : name.replace(/\.[^./\\]+$/, '') + ext;
+    // 按小写比较：macOS/Windows 上 Logo.webp 与 logo.webp 是同一个文件
+    const key = target.toLowerCase();
+    const prev = claimed.get(key);
+    if (prev === undefined) {
+      claimed.set(key, i);
+      targets.push(target);
+    } else {
+      conflicts.set(i, `与 ${names[prev]} 的产物同名（${target}）`);
+      targets.push('');
+    }
   });
+  return { targets, conflicts };
 }
 
 export class Queue {
@@ -48,17 +50,6 @@ export class Queue {
     return Promise.resolve();
   }
   async finish() {
-    return await Promise.all(this._list), Promise.resolve();
+    await Promise.all(this._list);
   }
 }
-
-// const a = new Queue(3);
-
-// (async function () {
-//   for (let i = 0; i < 10; i++) {
-//     console.log(a._list);
-//     await a.push(delay(Math.random() * 5000));
-//     console.log(a._list);
-//   }
-//   await a.finish();
-// })();

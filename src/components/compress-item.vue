@@ -2,14 +2,15 @@
   <div class="compress-item even:bg-[var(--el-fill-color-dark)] relative flex h-[56px] items-center px-[20px] text-[var(--el-text-color-primary)]">
     <img v-if="!previewFailed" :src="fileUrl" :alt="data.name" @error="previewFailed = true" class="h-[30px] w-[30px] object-contain" />
     <span v-else class="inline-flex h-[30px] w-[30px] items-center justify-center rounded-[4px] bg-[var(--el-fill-color)] text-[10px] text-secondary">{{ ext }}</span>
-    <p class="flex-1 pl-[20px]">{{ data.name }}<template v-if="targetName && targetName !== baseName"> → {{ targetName }}</template></p>
+    <!-- min-w-0 让文件名成为唯一可收缩的列，否则长名会挤压体积列和按钮；anywhere 让没有断点的长名也能折到第二行 -->
+    <p class="min-w-0 flex-1 pl-[20px] line-clamp-2 [overflow-wrap:anywhere]">{{ data.name }}<template v-if="targetName && targetName !== baseName"> → {{ targetName }}</template></p>
     <span class="w-[90px] text-center">{{ bytes(data.size) }}</span>
-    <span class="w-[90px] text-center">{{ data.compress?.size ? bytes(data.compress.size) : '-' }}</span>
+    <span class="w-[90px] text-center">{{ data.compress.size ? bytes(data.compress.size) : '-' }}</span>
     <span v-if="sizeDelta" class="w-[90px] text-center" :class="sizeDelta.startsWith('+') ? 'text-danger' : 'text-success'">{{ sizeDelta }}</span>
     <span v-else class="w-[90px] text-center">-</span>
     <button
       class="mx-1 p-[5px] text-[22px]"
-      :disabled="data.compress.progress === 1 || data.compress.canceled || data.compress.error"
+      :disabled="data.compress.progress === 1 || data.compress.canceled || data.compress.error || !!data.compress.conflict"
       @click="$emit('cancel')"
     >
       <i class="i-mdi-close-circle-outline" />
@@ -17,16 +18,16 @@
     <button class="mx-1 p-[5px] text-[22px]" :disabled="data.compress.progress < 1" @click="handleCopy">
       <i class="i-mdi-content-copy" />
     </button>
-    <button class="mx-1 p-[5px] text-[22px]" :disabled="data.compress.progress < 1 || data.compress.replaced" @click="handleReplace">
+    <button class="mx-1 p-[5px] text-[22px]" :disabled="data.compress.progress < 1 || data.compress.replaced" @click="$emit('replace')">
       <i class="i-mdi-image-sync-outline" />
     </button>
 
     <div
-      v-if="data.compress.error || data.compress.canceled"
-      class="absolute inset-0 z-2 flex flex-col items-center justify-center bg-black/70 text-#ccc [&>button]:text-[22px] [&>button]:text-#ccc [&>p]:leading-[1.5]"
+      v-if="data.compress.error || data.compress.canceled || data.compress.conflict"
+      class="absolute inset-0 z-2 flex flex-col items-center justify-center px-4 bg-black/70 text-#ccc [&>button]:text-[22px] [&>button]:text-#ccc [&>p]:leading-[1.5]"
     >
-      <p>{{ data.compress.canceled ? '已取消' : data.compress.msg }}</p>
-      <button @click="$emit('refresh')">
+      <p class="text-center">{{ data.compress.canceled ? '已取消' : data.compress.conflict || data.compress.msg }}</p>
+      <button v-if="!data.compress.conflict" @click="$emit('refresh')">
         <i class="i-mdi-sync" />
       </button>
     </div>
@@ -50,7 +51,7 @@
 
 <script lang="ts" setup>
 import { computed, PropType, ref } from 'vue';
-import { Action, ElMessage, ElMessageBox } from 'element-plus';
+import { ElMessage } from 'element-plus';
 
 import { bytes } from '../utils';
 
@@ -58,7 +59,7 @@ const props = defineProps({
   data: { type: Object as PropType<TinypngConfig.List.Image>, required: true }
 });
 
-const emit = defineEmits(['cancel', 'refresh', 'replaced']);
+defineEmits(['cancel', 'refresh', 'replace']);
 
 const progress = computed(() => (props.data.compress?.progress ?? 0) * 100 + '%');
 
@@ -72,7 +73,7 @@ const ext = computed(() => (props.data.name.match(/\.([^.]+)$/)?.[1] ?? '').toUp
 
 /** 产物与原图的体积变化；转大格式（如 jpg 转 png）为正，标红提示 */
 const sizeDelta = computed(() => {
-  if (!props.data.compress?.size) return '';
+  if (!props.data.compress.size) return '';
   const ratio = ((props.data.compress.size - props.data.size) / props.data.size) * 100;
   return `${ratio >= 0 ? '+' : '-'}${Math.abs(ratio).toFixed(2)}%`;
 });
@@ -85,21 +86,5 @@ const fileUrl = computed(() => {
 
 function handleCopy() {
   utools.copyFile(props.data.compress.path!) ? ElMessage.success('复制成功！') : ElMessage.error('复制失败！');
-}
-
-async function handleReplace() {
-  const result: Action = await ElMessageBox.confirm('您确定要覆盖此文件吗？此操作不可还原！', {
-    confirmButtonText: '确认',
-    cancelButtonText: '取消'
-  }).catch(t => t);
-  if (result !== 'confirm') return;
-
-  await window
-    .preload!.replaceFiles([[props.data.compress.path!, props.data.path]])
-    .then(() => {
-      emit('replaced');
-      ElMessage.success('覆盖成功！');
-    })
-    .catch(error => ElMessage.error(error?.message ?? String(error)));
 }
 </script>
