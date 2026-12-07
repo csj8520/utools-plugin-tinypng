@@ -66,11 +66,7 @@ export async function compressImage({ input, output, convert, signal, onProgress
   onProgress?.(0.5);
   if (processed.error) throw new Error(processed.message || processed.error);
 
-  const { data } = await axios.get<ArrayBuffer>(processed.url, {
-    responseType: 'arraybuffer',
-    signal,
-    onDownloadProgress: e => onProgress?.(0.5 + (e.total ? e.loaded / e.total : 0.5) * 0.5),
-  });
-  await window.preload!.writeFile(output, data);
+  // 下载落盘走 preload（Node 侧，无 UA 校验），写文件原语不再对渲染层公开
+  await window.preload!.downloadTo(processed.url, output, p => onProgress?.(0.5 + p * 0.5), signal);
   return { size: processed.size };
 }

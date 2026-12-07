@@ -1,10 +1,18 @@
 import path from 'path';
 import fs from 'fs/promises';
 
+import axios from 'axios';
+
 import { FORMATS, imageReg } from '../formats';
 import { excludeDirReg, find, SCAN_LIMIT } from './utils';
 
+/** 临时产物根目录：getPluginTempPath 不可用（7.x 无此 API；8.x 目录已存在时 mkdir 实测抛 EEXIST），用共享 temp 自建子目录，批次按时间戳隔离 */
 const tempPath = path.join(utools.getPath('temp'), 'utools.tinypng');
+
+// 共享 temp 无自动清理，插件退出时手动删
+utools.onPluginOut(async exit => {
+  if (exit) await fs.rm(tempPath, { recursive: true, force: true });
+});
 
 /** preload 向渲染层推送批次的窗口事件名 */
 export const BATCH_EVENT = 'tinypng-batch';
@@ -90,11 +98,6 @@ utools.onPluginEnter(async ({ code, type, payload }) => {
   }
 });
 
-utools.onPluginOut(async exit => {
-  // 插件退出后清理缓存
-  if (exit) await fs.rm(tempPath, { recursive: true, force: true });
-});
-
 export async function readDir(p: string) {
   assertInTemp(p);
   const files = await fs.readdir(p);
@@ -140,10 +143,16 @@ export function readFile(p: string) {
   return fs.readFile(p);
 }
 
-export async function writeFile(p: string, data: ArrayBuffer) {
-  assertInTemp(p);
-  const dir = path.dirname(p);
+/** 下载产物落盘：只许写临时目录（写文件收进业务接口，不暴露任意 writeFile）；下载无 UA 校验，在 Node 侧跑，上传仍留渲染层借 webview 浏览器 UA */
+export async function downloadTo(url: string, output: string, onProgress?: (p: number) => void, signal?: AbortSignal) {
+  assertInTemp(output);
+  const { data } = await axios.get<ArrayBuffer>(url, {
+    responseType: 'arraybuffer',
+    signal,
+    onDownloadProgress: e => onProgress?.(e.total ? e.loaded / e.total : 0.5),
+  });
+  const dir = path.dirname(output);
   const stat = await fs.stat(dir).catch(() => null);
   if (!stat?.isDirectory()) await fs.mkdir(dir, { recursive: true });
-  return fs.writeFile(p, new Uint8Array(data), 'binary');
+  return fs.writeFile(output, new Uint8Array(data));
 }

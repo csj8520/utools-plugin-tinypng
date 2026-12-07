@@ -34,10 +34,6 @@
               "Finder.app",
               "explorer.exe",
               "SearchApp.exe"
-            ],
-            "class": [
-              "CabinetWClass",
-              "ExploreWClass"
             ]
           },
           "label": "压缩此文件夹下所有图片"
@@ -67,10 +63,6 @@
               "Finder.app",
               "explorer.exe",
               "SearchApp.exe"
-            ],
-            "class": [
-              "CabinetWClass",
-              "ExploreWClass"
             ]
           },
           "label": "压缩为 WebP"
@@ -101,10 +93,6 @@
               "Finder.app",
               "explorer.exe",
               "SearchApp.exe"
-            ],
-            "class": [
-              "CabinetWClass",
-              "ExploreWClass"
             ]
           },
           "label": "压缩为 JPEG"
@@ -134,10 +122,6 @@
               "Finder.app",
               "explorer.exe",
               "SearchApp.exe"
-            ],
-            "class": [
-              "CabinetWClass",
-              "ExploreWClass"
             ]
           },
           "label": "压缩为 PNG"
@@ -167,10 +151,6 @@
               "Finder.app",
               "explorer.exe",
               "SearchApp.exe"
-            ],
-            "class": [
-              "CabinetWClass",
-              "ExploreWClass"
             ]
           },
           "label": "压缩为 AVIF"
@@ -200,10 +180,6 @@
               "Finder.app",
               "explorer.exe",
               "SearchApp.exe"
-            ],
-            "class": [
-              "CabinetWClass",
-              "ExploreWClass"
             ]
           },
           "label": "压缩为 JXL"
