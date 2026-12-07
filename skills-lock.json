@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "utools-plugin-selfcheck": {
+      "commit": "4f1528d12149710c47b8790f097fa6fa9aa44311",
+      "computedHash": "90dd4d9afd9a4b0aff43b0110d1e67e57bcfe8bbdcfca3116525bb6ccb7d0a2a",
+      "skillPath": "skills/utools-plugin-selfcheck/SKILL.md",
+      "source": "uTools-Labs/utools-plugin-selfcheck-skill",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

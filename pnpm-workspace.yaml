@@ -2,5 +2,7 @@ minimumReleaseAgeExclude:
   - '@vitejs/plugin-vue@6.1.1'
   - axios@1.22.0
   - vite@8.4.1
+overrides:
+  typescript: npm:typescript-native-bridge@6.0.3-bridge.19.tsgo.7.0.2
 allowBuilds:
   '@parcel/watcher': true
