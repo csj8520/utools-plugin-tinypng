@@ -9,10 +9,32 @@ const tempPath = path.join(utools.getPath('temp'), 'utools.tinypng');
 /** preload 向渲染层推送批次的窗口事件名 */
 export const BATCH_EVENT = 'tinypng-batch';
 
+/**
+ * 本会话允许操作的输入根，仅由 collect 用本次拖入/选中的路径登记（商店审核要求：
+ * 暴露给渲染层的 fs 操作不得按任意路径执行，须收窄到输入与插件临时目录）。断言失败一律抛错
+ */
+const allowedRoots = new Set<string>();
+
+/** p 是否位于 root 内（含相等）；resolve 归一后再算相对路径，挡住 .. 逃逸与前缀相似目录（/a/b vs /a/bc） */
+function under(root: string, p: string): boolean {
+  const rel = path.relative(path.resolve(root), path.resolve(p));
+  return rel === '' || (!rel.startsWith(`..${path.sep}`) && rel !== '..' && !path.isAbsolute(rel));
+}
+
+function assertInTemp(p: string) {
+  if (!under(tempPath, p)) throw new Error(`路径越界（仅允许临时目录）：${p}`);
+}
+
+function assertInScope(p: string) {
+  if (!under(tempPath, p) && ![...allowedRoots].some(root => under(root, p))) throw new Error(`路径越界：${p}`);
+}
+
 /** 扫描路径组装批次：图片后缀的文件直接收，目录递归收集；临时产物目录按批次时间戳隔离 */
 export async function collect(paths: string[], convert?: string): Promise<TinypngConfig.List> {
   // 剪贴板里的截图等没有真实路径，直接忽略
   paths = paths.filter(Boolean);
+  // 登记本次输入为允许操作的根，后续读原图/覆盖落盘只在这些根与临时目录内进行
+  paths.forEach(p => allowedRoots.add(path.resolve(p)));
   // 误拖大批文件：直接拒绝，避免逐个 stat
   const empty: TinypngConfig.List = { date: Date.now(), images: [], tempdir: '', convert };
   if (paths.length > SCAN_LIMIT) {
@@ -74,6 +96,7 @@ utools.onPluginOut(async exit => {
 });
 
 export async function readDir(p: string) {
+  assertInTemp(p);
   const files = await fs.readdir(p);
   return files.map(it => path.join(p, it));
 }
@@ -85,6 +108,11 @@ const targetOf = ([from, to]: [string, string]) => path.join(path.dirname(to), p
 
 /** 转换改名的产物可能与目标目录里已有的文件同名。返回「目标位置已有文件」的下标 → 该文件名，供渲染层让用户决定覆盖或跳过 */
 export async function existingTargets(files: [string, string][]): Promise<Record<number, string>> {
+  // 先整批断言（from 限临时目录、to 限输入范围）再动 fs
+  for (const [from, to] of files) {
+    assertInTemp(from);
+    assertInScope(to);
+  }
   const result: Record<number, string> = {};
   for (let i = 0; i < files.length; i++) {
     const target = targetOf(files[i]);
@@ -95,6 +123,11 @@ export async function existingTargets(files: [string, string][]): Promise<Record
 
 /** 覆盖原图：from 是临时产物（可能已转换格式），落盘到 to 同目录同名文件；扩展名变化时删除原文件（已删过则跳过，重复覆盖安全） */
 export async function replaceFiles(files: [string, string][]) {
+  // 先整批断言（from 限临时目录、to 限输入范围）再动 fs，不做一半留脏状态
+  for (const [from, to] of files) {
+    assertInTemp(from);
+    assertInScope(to);
+  }
   for (const file of files) {
     const target = targetOf(file);
     await fs.copyFile(file[0], target);
@@ -103,10 +136,12 @@ export async function replaceFiles(files: [string, string][]) {
 }
 
 export function readFile(p: string) {
+  assertInScope(p);
   return fs.readFile(p);
 }
 
 export async function writeFile(p: string, data: ArrayBuffer) {
+  assertInTemp(p);
   const dir = path.dirname(p);
   const stat = await fs.stat(dir).catch(() => null);
   if (!stat?.isDirectory()) await fs.mkdir(dir, { recursive: true });

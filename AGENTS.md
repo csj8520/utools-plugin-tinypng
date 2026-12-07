@@ -4,7 +4,7 @@ uTools 插件：tinypng 压缩/转格式。Vue 3 + Vite + element-plus 渲染层
 
 ## 压缩链路与交互
 
-- 压缩三步链（store→process→GET 落盘）在**渲染层** `src/apis/tinypng.ts`；直连 tinypng 靠 webview 关闭 webSecurity（tinypng 无 CORS 头，实测预检 404），被拦时回退 preload 版（git 历史里有）
+- 压缩三步链（store→process→GET 落盘）在**渲染层** `src/apis/tinypng.ts`；直连 tinypng 靠 webview 关闭 webSecurity（tinypng 无 CORS 头，实测预检 404），被拦时回退 preload 版（git 历史里有）。上传第三方是审核敏感点：首次压缩前弹隐私同意框（tinypng.com 隐私政策、结果仅存本地），同意标记 dbStorage `tinypng-upload-consent`，拒绝则整批标记取消
 - 格式全表在 `src/formats.ts`，渲染层与 preload 共用；plugin.json 的 6 个 files matcher 是它的手写版，新增格式要一并改。JXL 缩略图 webview 解不了，item 用扩展名占位降级
 - 入口用 plugin.json 静态 6 features（动态 setFeature 要插件先运行过才生效，故不用）：主入口 `tinypng` + 5 个转换入口；转换入口带「压缩为 XX」关键词，关键词进入由 preload 推空批次、渲染层给占位批次预设格式。主入口必须有自己的关键词（实测踩过）：否则搜索默认匹配到第二个 feature，主入口反而进不去
 - 交互「拖入即压」：任意时刻保留一个空批次占位（拖放提示与格式 radio 在 compress-list 渲染），拖入内容原位替换触发压缩，非空批次拖入则新开批次并继承当前格式；空批次 icon 可上传（macOS 选文件与选目录无法同时，只能选文件）；tab 加号新建、空 tab 可关（删到 0 自动补占位）；批次列表 `:key` 用 date，占位被替换时强制重建触发自动压缩。单批次上限 `SCAN_LIMIT`=100（误拖根目录/大批文件的止损）：拖入文件数、目录展开后总数超限直接拒绝，单个目录条目超限跳过该目录并提示；>20 张弹确认（接口限流），并发 3
@@ -20,7 +20,7 @@ uTools 插件：tinypng 压缩/转格式。Vue 3 + Vite + element-plus 渲染层
 ## 结构与工具链
 
 - 根目录 `plugin.json` 是源清单，`dist/plugin.json` 由 `@ver5/vite-plugin-utools` 生成（该插件也承担打包，2026-12 起替代停更的自研 helper），手改源文件即可
-- `src/preload/` 构建为 CJS `dist/preload.js` 挂到 `window.preload`；`onPluginEnter` 扫描后经 `BATCH_EVENT` 窗口事件推批次
+- `src/preload/` 构建为 CJS `dist/preload.js` 挂到 `window.preload`；`onPluginEnter` 扫描后经 `BATCH_EVENT` 窗口事件推批次。fs 接口按会话白名单收口（2.1.0 审核必须项）：collect 把拖入/选中路径登记为允许根，`readFile` 限允许根∪临时目录、`writeFile`/`readDir` 限临时目录、覆盖接口先整批断言（from∈临时目录、to∈允许范围）再动 fs，越界抛错
 - 渲染层样式走 unocss：图标 `i-mdi-*`（@iconify/json 本地全集，改图标名要核对集合里存在）；`theme.colors` 把 el 变量映成 `text-main`/`primary`（品牌蓝，别和 main 混用）/`success`/`danger`/`secondary`；原子类表达不了的留组件 scoped style；`ElMessage` 系列样式在 `src/main.ts` 手动 import
 - 发布：uTools 只认加密签名的 `.upxs`，仅官方开发者工具能打包（选整个 `dist/`，`dist/node_modules/` 是 preload 运行时分块必须带上）；push `v*` tag 只触发 CI 构建校验
 

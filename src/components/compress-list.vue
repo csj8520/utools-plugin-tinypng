@@ -154,6 +154,26 @@ async function compressOne(idx: number) {
   }
 }
 
+/** 首次压缩前告知：原图会上传至 tinypng.com 处理、结果仅存本地（商店审核要求）；同意后记标记，本机不再弹 */
+async function uploadConsent() {
+  if (utools.dbStorage.getItem('tinypng-upload-consent')) return true;
+  try {
+    await ElMessageBox.confirm(
+      h('div', { class: 'leading-6' }, [
+        h('span', null, '压缩需将原图上传至 tinypng.com 由其服务器处理（'),
+        h('a', { class: 'cursor-pointer text-primary', onClick: () => utools.shellOpenExternal('https://tinypng.com/privacy') }, '隐私政策'),
+        h('span', null, '）。压缩结果仅保存在你的电脑本地，是否继续？'),
+      ]),
+      '隐私提示',
+      { confirmButtonText: '同意并压缩', cancelButtonText: '取消' }
+    );
+    utools.dbStorage.setItem('tinypng-upload-consent', Date.now());
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * 批次挂载即开始压缩（App 用批次 date 作 key，空占位被拖入内容原位替换时由此触发）。
  * 已分配过产物路径或已判定冲突的条目不再处理，组件重建也不会重复压缩
@@ -161,6 +181,11 @@ async function compressOne(idx: number) {
 onMounted(async () => {
   const { images, tempdir, convert } = props.list;
   if (images.every(it => it.compress.path || it.compress.conflict)) return;
+  // 拒绝隐私提示：整批标记取消，不发生上传也不留半压缩状态
+  if (!(await uploadConsent())) {
+    images.forEach(it => (it.compress.canceled = true));
+    return;
+  }
   const { targets, conflicts } = resolveTargets(images.map(it => it.name), convert);
   if (conflicts.size) {
     ElMessageBox.alert(h('div', null, [...conflicts.values()].map(msg => h('p', { class: 'leading-6' }, msg))), '文件名冲突', {
