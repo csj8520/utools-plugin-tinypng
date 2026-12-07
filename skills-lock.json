@@ -1,5 +1,12 @@
 {
   "skills": {
+    "utools-plugin-dev": {
+      "commit": "d22b700dcbbb06910fff28da6958f5f147ce5a63",
+      "computedHash": "e0f46c11a9ea332b690f3d3a3780e55b43d3ede5e2654023c5bde93809723c70",
+      "skillPath": "SKILL.md",
+      "source": "uTools-Labs/utools-plugin-dev-skill",
+      "sourceType": "github"
+    },
     "utools-plugin-selfcheck": {
       "commit": "4f1528d12149710c47b8790f097fa6fa9aa44311",
       "computedHash": "90dd4d9afd9a4b0aff43b0110d1e67e57bcfe8bbdcfca3116525bb6ccb7d0a2a",
