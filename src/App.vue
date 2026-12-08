@@ -2,7 +2,7 @@
   <div class="relative h-full w-full flex flex-col overflow-hidden" @dragenter="draged = true" @dragleave="draged = false" @dragover.prevent="draged = true" @drop.prevent="handleDrop">
     <tab :list="configs.list" v-model="active" @add="createPlaceholder" @close="handleClose" />
     <!-- :key 用批次 date：空批次被拖入内容原位替换时强制重建，触发自动压缩；v-show 保证压缩中切 tab 不丢状态 -->
-    <compress-list v-for="(it, idx) in configs.list" :key="it.date" :list="it" v-show="idx === active" @upload="ingest" />
+    <compress-list v-for="(it, idx) in configs.list" :key="it.date" :list="it" v-show="idx === active" @upload="addBatch" />
     <div v-if="draged" class="pointer-events-none absolute inset-0 z-3 flex flex-col items-center justify-center gap-4 bg-[var(--el-mask-color)] text-[var(--el-text-color-primary)]">
       <i class="i-mdi-cloud-upload-outline text-[60px]" />
       <p>松手压缩此图片{{ convertLabel ? `，将转换为 ${convertLabel}` : '' }}</p>
@@ -82,15 +82,15 @@ function handleBatch(e: Event) {
   addBatch((e as CustomEvent<TinypngConfig.List>).detail);
 }
 
-/** 拖放、点击上传共用：交 preload 扫描成批次，再放进当前窗口 */
-async function ingest(paths: string[]) {
-  const batch = await window.preload!.collect(paths);
-  if (batch.images.length) await addBatch(batch);
+/** 页面拖拽：路径由 preload 从受信任的系统 drop 事件取得（渲染层传不进路径），这里只领取扫描成的批次放进窗口 */
+async function ingest() {
+  const batch = await window.preload!.collectDropped();
+  if (batch?.images.length) await addBatch(batch);
 }
 
-function handleDrop(e: DragEvent) {
+function handleDrop() {
   draged.value = false;
-  ingest(Array.from(e.dataTransfer?.files || [], file => file.path));
+  ingest();
 }
 
 onMounted(() => {

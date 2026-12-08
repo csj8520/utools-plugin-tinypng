@@ -20,7 +20,7 @@ uTools 插件：tinypng 压缩/转格式。Vue 3 + Vite + element-plus 渲染层
 ## 结构与工具链
 
 - 根目录 `plugin.json` 是源清单，`dist/plugin.json` 由 `@ver5/vite-plugin-utools` 生成（该插件也承担打包，2026-12 起替代停更的自研 helper），手改源文件即可
-- `src/preload/` 构建为 CJS `dist/preload.js` 挂到 `window.preload`；`onPluginEnter` 扫描后经 `BATCH_EVENT` 窗口事件推批次。fs 接口按会话白名单收口（2.1.0 审核必须项）：collect 把拖入/选中路径登记为允许根，`readFile` 限允许根∪临时目录、`downloadTo`/`readDir` 限临时目录（写文件原语不对渲染层公开）、覆盖接口先整批断言（from∈临时目录、to∈允许范围）再动 fs，越界抛错
+- `src/preload/` 构建为 CJS `dist/preload.js` 挂到 `window.preload`；`onPluginEnter` 扫描后经 `BATCH_EVENT` 窗口事件推批次。路径授权只在 preload 内部产生（2.1.0 审核两轮收敛的结果）：允许根只由 `collect` 写入且 `collect` 不导出，调用源仅可信输入——onPluginEnter payload、preload 监听的受信任 drop 事件（`isTrusted` 校验，合成事件恒 false，渲染层伪造不了）、preload 自调的 `showOpenDialog`（导出为 `pickImages`）；渲染层拖拽只经 `collectDropped` 领批次，传不进任何路径。登记只收扫出图片的目录（非图片、超限跳过不登记）。fs 接口收口：`readFile` 限允许根∪临时目录、`downloadTo`（另限 https + tinypng.com 及子域）/`readDir` 限临时目录（写文件原语不对渲染层公开）、覆盖接口先整批断言（from∈临时目录、to 与 targetOf 落点∈允许范围）再动 fs，越界抛错
 - 渲染层样式走 unocss：图标 `i-mdi-*`（@iconify/json 本地全集，改图标名要核对集合里存在）；`theme.colors` 把 el 变量映成 `text-main`/`primary`（品牌蓝，别和 main 混用）/`success`/`danger`/`secondary`；原子类表达不了的留组件 scoped style；`ElMessage` 系列样式在 `src/main.ts` 手动 import
 - 发布：uTools 只认加密签名的 `.upxs`，仅官方开发者工具能打包（选整个 `dist/`，`dist/node_modules/` 是 preload 运行时分块必须带上）；push `v*` tag 只触发 CI 构建校验
 
@@ -33,7 +33,7 @@ uTools 插件：tinypng 压缩/转格式。Vue 3 + Vite + element-plus 渲染层
 - `utools.getPluginTempPath`：文档/类型有声明但运行时不可用（7.x 无此 API `not a function`；8.x 目录已存在时 mkdir 实测抛 EEXIST，与文档「自动创建」不符）→ 弃用，统一 `getPath('temp')` + 自建子目录 + `onPluginOut(exit)` 手动清理；新 API 用前先在目标运行时验证
 - `utools-api-types` v8：`onPluginEnter` 无 `'drop'` 类型，文件入口统一 `type: 'files'` + `MatchFile[]`。Ctrl+V 粘贴文件（日志实测）：分离独立窗口只触发页面 DOM paste，主窗口内 DOM paste 与 onPluginEnter(files) 都发 → 页面不挂 paste 监听（自建通道会出两个批次），主窗口内粘贴走核心入口通道，分离窗口内粘贴无效果
 - 文件系统不区分大小写：`IMG.JPG` 转 jpeg 这类只差大小写的改名，「先写产物再删原图」会把刚写的产物删掉（实测目录被清空）→ 此情况保留原名（`resolveTargets`），同名检测按小写比较
-- 拖入路径直接用 DOM `File.path`（uTools 的 Electron 仍保留，已实测）；`electron.webUtils` 在 preload 中拿不到，`types.d.ts` 给 `File` 声明了 `path`
+- 拖入路径靠 DOM `File.path`（uTools 的 Electron 仍保留，已实测），但只在 preload 的 drop 监听里读（白名单要求，见上）；`electron.webUtils` 在 preload 中拿不到，`types.d.ts` 给 `File` 声明了 `path`
 - `typescript` 装别名 `"typescript": "npm:typescript-native-bridge@latest"`（tsgo 桥接 fork，保留 `lib/tsc`，vue-tsc@3 可用）；直接装 typescript@7 无该导出，vue-tsc 启动即报错。ncu 升级时保留别名写法
 - `package.json` 保持默认 CommonJS：`dist/preload.js` 是 `.js` 扩展名的 CJS 产物，设 `"type": "module"` 会弄坏 preload（vite 的 configLoader warning 提示加，忽略即可）
 - pnpm 12 构建脚本审批在 `pnpm-workspace.yaml` 的 `allowBuilds`（`package.json` 的 `pnpm` 字段与 `onlyBuiltDependencies` 旧语法均失效），用 `pnpm approve-builds <pkg>` 生成

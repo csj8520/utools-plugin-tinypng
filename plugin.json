@@ -2,7 +2,7 @@
   "$schema": "./node_modules/@ver5/vite-plugin-utools/utools.schema.json",
   "name": "a672f164",
   "pluginName": "tinypng压缩图片",
-  "description": "使用tinypng压缩图片",
+  "description": "压缩/转换图片格式；压缩需将图片上传至 tinypng.com 由其服务器处理，插件不收集其他数据",
   "author": "https://github.com/csj8520",
   "homepage": "https://github.com/csj8520/utools-plugin-tinypng",
   "version": "2.1.0",

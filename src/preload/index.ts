@@ -18,10 +18,22 @@ utools.onPluginOut(async exit => {
 export const BATCH_EVENT = 'tinypng-batch';
 
 /**
- * 本会话允许操作的输入根，仅由 collect 用本次拖入/选中的路径登记（商店审核要求：
- * 暴露给渲染层的 fs 操作不得按任意路径执行，须收窄到输入与插件临时目录）。断言失败一律抛错
+ * 本会话允许操作的输入根，只由 preload 内部的可信输入（系统拖拽、对话框、onPluginEnter）扫描出图片后登记，
+ * 渲染层传不进任何路径（商店审核要求：暴露给渲染层的 fs 操作不得按任意路径执行，须收窄到输入与插件临时目录）。断言失败一律抛错
  */
 const allowedRoots = new Set<string>();
+
+/** 系统拖拽的待处理路径队列：preload 在捕获阶段直接从受信任的 drop 事件取路径（合成事件的 isTrusted 恒为 false，伪造不了），渲染层只领批次、传不进路径 */
+const dropped: string[][] = [];
+window.addEventListener(
+  'drop',
+  e => {
+    if (!e.isTrusted) return;
+    const paths = Array.from(e.dataTransfer?.files ?? [], file => file.path).filter(Boolean);
+    if (paths.length) dropped.push(paths);
+  },
+  true
+);
 
 /** p 是否位于 root 内（含相等）；resolve 归一后再算相对路径，挡住 .. 逃逸与前缀相似目录（/a/b vs /a/bc） */
 function under(root: string, p: string): boolean {
@@ -37,12 +49,10 @@ function assertInScope(p: string) {
   if (!under(tempPath, p) && ![...allowedRoots].some(root => under(root, p))) throw new Error(`路径越界：${p}`);
 }
 
-/** 扫描路径组装批次：图片后缀的文件直接收，目录递归收集；临时产物目录按批次时间戳隔离 */
-export async function collect(paths: string[], convert?: string): Promise<TinypngConfig.List> {
+/** 扫描路径组装批次：图片后缀的文件直接收，目录递归收集；临时产物目录按批次时间戳隔离。paths 只来自 preload 内部的可信输入 */
+async function collect(paths: string[], convert?: string): Promise<TinypngConfig.List> {
   // 剪贴板里的截图等没有真实路径，直接忽略
   paths = paths.filter(Boolean);
-  // 登记本次输入为允许操作的根，后续读原图/覆盖落盘只在这些根与临时目录内进行
-  paths.forEach(p => allowedRoots.add(path.resolve(p)));
   // 误拖大批文件：直接拒绝，避免逐个 stat
   const empty: TinypngConfig.List = { date: Date.now(), images: [], tempdir: '', convert };
   if (paths.length > SCAN_LIMIT) {
@@ -62,6 +72,8 @@ export async function collect(paths: string[], convert?: string): Promise<Tinypn
       utools.showNotification(`「${path.basename(p)}」目录过大，已跳过`);
       continue;
     }
+    // 只登记真正扫出图片的目录为允许操作的根，后续读原图/覆盖落盘只在这些目录与临时目录内进行（非图片、超限跳过的路径不登记）
+    imgs.forEach(img => allowedRoots.add(path.dirname(img)));
     for (const img of imgs) {
       const name = img.replace(basedir, '').replace(path.sep, '');
       const dup = list.images.find(it => it.path === img || it.name === name);
@@ -82,6 +94,19 @@ export async function collect(paths: string[], convert?: string): Promise<Tinypn
   // 拖了文件/文件夹但没有任何可压缩图片时给反馈，避免像插件坏了；超限跳过已有专属提示，不再叠加
   if (paths.length && !list.images.length && !overLimit) utools.showNotification('未找到可压缩的图片');
   return list;
+}
+
+/** 渲染层领取一条系统拖拽扫描成的批次，没有待处理的拖拽返回 null；路径由上面的 drop 监听取得，不经渲染层之手 */
+export async function collectDropped(): Promise<TinypngConfig.List | null> {
+  const paths = dropped.shift();
+  return paths ? collect(paths) : null;
+}
+
+/** 渲染层点击上传：对话框由 preload 调起，选中的路径不经渲染层之手，取消选择返回 null（macOS 的对话框不能同时选文件和目录） */
+export async function pickImages(): Promise<TinypngConfig.List | null> {
+  const paths = utools.showOpenDialog({ properties: ['openFile', 'openDirectory', 'multiSelections'] });
+  if (!paths?.length) return null;
+  return collect(paths);
 }
 
 utools.onPluginEnter(async ({ code, type, payload }) => {
@@ -111,10 +136,11 @@ const targetOf = ([from, to]: [string, string]) => path.join(path.dirname(to), p
 
 /** 转换改名的产物可能与目标目录里已有的文件同名。返回「目标位置已有文件」的下标 → 该文件名，供渲染层让用户决定覆盖或跳过 */
 export async function existingTargets(files: [string, string][]): Promise<Record<number, string>> {
-  // 先整批断言（from 限临时目录、to 限输入范围）再动 fs
-  for (const [from, to] of files) {
-    assertInTemp(from);
-    assertInScope(to);
+  // 先整批断言（from 限临时目录、to 与其落点限输入范围）再动 fs
+  for (const file of files) {
+    assertInTemp(file[0]);
+    assertInScope(file[1]);
+    assertInScope(targetOf(file));
   }
   const result: Record<number, string> = {};
   for (let i = 0; i < files.length; i++) {
@@ -126,10 +152,11 @@ export async function existingTargets(files: [string, string][]): Promise<Record
 
 /** 覆盖原图：from 是临时产物（可能已转换格式），落盘到 to 同目录同名文件；扩展名变化时删除原文件（已删过则跳过，重复覆盖安全） */
 export async function replaceFiles(files: [string, string][]) {
-  // 先整批断言（from 限临时目录、to 限输入范围）再动 fs，不做一半留脏状态
-  for (const [from, to] of files) {
-    assertInTemp(from);
-    assertInScope(to);
+  // 先整批断言（from 限临时目录、to 与其落点限输入范围）再动 fs，不做一半留脏状态
+  for (const file of files) {
+    assertInTemp(file[0]);
+    assertInScope(file[1]);
+    assertInScope(targetOf(file));
   }
   for (const file of files) {
     const target = targetOf(file);
@@ -143,8 +170,10 @@ export function readFile(p: string) {
   return fs.readFile(p);
 }
 
-/** 下载产物落盘：只许写临时目录（写文件收进业务接口，不暴露任意 writeFile）；下载无 UA 校验，在 Node 侧跑，上传仍留渲染层借 webview 浏览器 UA */
+/** 下载产物落盘：下载源仅限 tinypng.com 及其子域的 https（防渲染层把任意地址当下载源），产物只许写临时目录（写文件收进业务接口，不暴露任意 writeFile）；下载无 UA 校验，在 Node 侧跑，上传仍留渲染层借 webview 浏览器 UA */
 export async function downloadTo(url: string, output: string, onProgress?: (p: number) => void, signal?: AbortSignal) {
+  const { protocol, hostname } = new URL(url);
+  if (protocol !== 'https:' || !(hostname === 'tinypng.com' || hostname.endsWith('.tinypng.com'))) throw new Error(`下载源不在白名单：${url}`);
   assertInTemp(output);
   const { data } = await axios.get<ArrayBuffer>(url, {
     responseType: 'arraybuffer',

@@ -205,10 +205,10 @@ onMounted(async () => {
   await queue.finish();
 });
 
-/** 空批次点击上传：选中的路径交给 App 走统一入口（preload 扫描后回填到这个占位）；macOS 的对话框不能同时选文件和目录 */
-function handleUpload() {
-  const files = utools.showOpenDialog({ properties: ['openFile', 'openDirectory', 'multiSelections'] });
-  if (files?.length) emit('upload', files);
+/** 空批次点击上传：对话框由 preload 调起（路径不经渲染层之手），扫出的批次交给 App 放进窗口 */
+async function handleUpload() {
+  const batch = await window.preload!.pickImages();
+  if (batch?.images.length) emit('upload', batch);
 }
 
 async function handleRetryFailed() {
