@@ -2,8 +2,6 @@
 // 与 services/api 的 lib/tinypng.ts 同款行为，但跑在 uTools 渲染层：
 // - 跨域直连依赖 uTools webview 关闭 webSecurity（tinypng 无 CORS 头，预检 404 已实测）
 // - UA 由 webview 自带（store 校验浏览器 UA，非浏览器 UA 会 403，无需手动设置）
-import axios from 'axios';
-
 import { mimeOf } from '../formats';
 
 export interface StoreResult {
@@ -34,35 +32,39 @@ export interface CompressOptions {
   onProgress?: (p: number) => void;
 }
 
-/** store → process → 下载落盘，进度：上传 0.02~0.4（字节级）、处理 0.5、下载 0.5~1（字节级） */
+/** store → process → 下载落盘，进度：上传 0.02→0.4（fetch 无上传进度事件，只有起止两点）、处理 0.5、下载 0.5~1（字节级） */
 export async function compressImage({ input, output, convert, signal, onProgress }: CompressOptions) {
   const buf = await window.preload!.readFile(input);
 
   onProgress?.(0.02);
 
-  const uploaded = await axios
-    .post<StoreResult>('https://tinypng.com/backend/opt/store', buf, {
-      headers: { 'Content-Type': 'image/png' },
-      signal,
-      onUploadProgress: e => onProgress?.(0.02 + (e.total ? e.loaded / e.total : 0) * 0.38),
-    })
-    .then(r => r.data);
+  const uploaded = await fetch('https://tinypng.com/backend/opt/store', {
+    method: 'POST',
+    headers: { 'Content-Type': 'image/png' },
+    body: buf,
+    signal,
+  }).then(async r => {
+    if (!r.ok) throw new Error(`上传失败：HTTP ${r.status}`);
+    return (await r.json()) as StoreResult;
+  });
   onProgress?.(0.4);
   if (uploaded.error) throw new Error(uploaded.message || uploaded.error);
 
   const originalType = mimeOf(input) || 'application/octet-stream';
-  const processed = await axios
-    .post<ProcessResult>(
-      'https://tinypng.com/backend/opt/process',
-      {
-        key: uploaded.key,
-        originalType,
-        originalSize: uploaded.size,
-        convert: convert && convert !== originalType ? { type: convert } : undefined,
-      },
-      { signal },
-    )
-    .then(r => r.data);
+  const processed = await fetch('https://tinypng.com/backend/opt/process', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      key: uploaded.key,
+      originalType,
+      originalSize: uploaded.size,
+      convert: convert && convert !== originalType ? { type: convert } : undefined,
+    }),
+    signal,
+  }).then(async r => {
+    if (!r.ok) throw new Error(`压缩失败：HTTP ${r.status}`);
+    return (await r.json()) as ProcessResult;
+  });
   onProgress?.(0.5);
   if (processed.error) throw new Error(processed.message || processed.error);
 

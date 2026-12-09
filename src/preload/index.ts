@@ -1,8 +1,6 @@
 import path from 'path';
 import fs from 'fs/promises';
 
-import axios from 'axios';
-
 import { FORMATS, imageReg } from '../formats';
 import { excludeDirReg, find, SCAN_LIMIT } from './utils';
 
@@ -175,13 +173,28 @@ export async function downloadTo(url: string, output: string, onProgress?: (p: n
   const { protocol, hostname } = new URL(url);
   if (protocol !== 'https:' || !(hostname === 'tinypng.com' || hostname.endsWith('.tinypng.com'))) throw new Error(`下载源不在白名单：${url}`);
   assertInTemp(output);
-  const { data } = await axios.get<ArrayBuffer>(url, {
-    responseType: 'arraybuffer',
-    signal,
-    onDownloadProgress: e => onProgress?.(e.total ? e.loaded / e.total : 0.5),
-  });
+  // fetch 对 4xx/5xx 不抛错，需自查；没有进度事件，手动读流按 Content-Length 换算，缺失时给固定中点
+  const res = await fetch(url, { signal });
+  if (!res.ok || !res.body) throw new Error(`下载失败：HTTP ${res.status}`);
+  const total = Number(res.headers.get('content-length'));
+  const reader = res.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let loaded = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value);
+    loaded += value.byteLength;
+    onProgress?.(total ? loaded / total : 0.5);
+  }
   const dir = path.dirname(output);
   const stat = await fs.stat(dir).catch(() => null);
   if (!stat?.isDirectory()) await fs.mkdir(dir, { recursive: true });
-  return fs.writeFile(output, new Uint8Array(data));
+  const buf = new Uint8Array(chunks.reduce((n, c) => n + c.byteLength, 0));
+  let offset = 0;
+  for (const c of chunks) {
+    buf.set(c, offset);
+    offset += c.byteLength;
+  }
+  return fs.writeFile(output, buf);
 }

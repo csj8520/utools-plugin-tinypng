@@ -4,7 +4,7 @@ uTools 插件：tinypng 压缩/转格式。Vue 3 + Vite + element-plus 渲染层
 
 ## 压缩链路与交互
 
-- 压缩三步链：store/process 在**渲染层** `src/apis/tinypng.ts`（直连 tinypng 靠 webview 关闭 webSecurity + 自带浏览器 UA，非浏览器 UA 实测 403；tinypng 无 CORS 头，实测预检 404，被拦时回退 preload 版，git 历史里有），GET 落盘走 preload `downloadTo`（Node 侧，下载无 UA 校验）。上传第三方是审核敏感点：首次压缩前弹隐私同意框（tinypng.com 隐私政策、结果仅存本地），同意标记 dbStorage `tinypng-upload-consent`，拒绝则整批标记取消
+- 压缩三步链全走 fetch（axios 已从项目移除）：store/process 在**渲染层** `src/apis/tinypng.ts`（直连 tinypng 靠 webview 关闭 webSecurity + 自带浏览器 UA，非浏览器 UA 实测 403；tinypng 无 CORS 头，实测预检 404，被拦时回退 preload 版，git 历史里有），GET 落盘走 preload `downloadTo`（fetch 读流，下载无 UA 校验）。fetch 无上传进度事件，上传段进度只有起止两点。上传第三方是审核敏感点：首次压缩前弹隐私同意框（tinypng.com 隐私政策、结果仅存本地），同意标记 dbStorage `tinypng-upload-consent`，拒绝则整批标记取消
 - 格式全表在 `src/formats.ts`，渲染层与 preload 共用；plugin.json 的 6 个 files matcher 是它的手写版，新增格式要一并改。JXL 缩略图 webview 解不了，item 用扩展名占位降级
 - 入口用 plugin.json 静态 6 features（动态 setFeature 要插件先运行过才生效，故不用）：主入口 `tinypng` + 5 个转换入口；转换入口带「压缩为 XX」关键词，关键词进入由 preload 推空批次、渲染层给占位批次预设格式。主入口必须有自己的关键词（实测踩过）：否则搜索默认匹配到第二个 feature，主入口反而进不去。window matcher 官方只定义 `app`/`title`（`class` 是文档外字段，已删）
 - 交互「拖入即压」：任意时刻保留一个空批次占位（拖放提示与格式 radio 在 compress-list 渲染），拖入内容原位替换触发压缩，非空批次拖入则新开批次并继承当前格式；空批次 icon 可上传（macOS 选文件与选目录无法同时，只能选文件）；tab 加号新建、空 tab 可关（删到 0 自动补占位）；批次列表 `:key` 用 date，占位被替换时强制重建触发自动压缩。单批次上限 `SCAN_LIMIT`=100（误拖根目录/大批文件的止损）：拖入文件数、目录展开后总数超限直接拒绝，单个目录条目超限跳过该目录并提示；>20 张弹确认（接口限流），并发 3

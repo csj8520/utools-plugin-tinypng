@@ -23,7 +23,6 @@
   },
   "dependencies": {
     "@vueuse/core": "^15.1.0",
-    "axios": "^1.22.0",
     "date-fns": "^4.4.0",
     "element-plus": "^2.14.9",
     "vue": "^3.5.46"
