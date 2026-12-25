@@ -90,7 +90,16 @@ async function collect(paths: string[], convert?: string): Promise<TinypngConfig
     return empty;
   }
   // 拖了文件/文件夹但没有任何可压缩图片时给反馈，避免像插件坏了；超限跳过已有专属提示，不再叠加
-  if (paths.length && !list.images.length && !overLimit) utools.showNotification('未找到可压缩的图片');
+  if (paths.length && !list.images.length && !overLimit) {
+    const failed: string[] = [];
+    for (const p of paths) {
+      if (!(await fs.stat(p).then(() => true, () => false))) failed.push(path.basename(p));
+    }
+    const detail = failed.length
+      ? `以下路径无法访问：${failed.join('、')}`
+      : `仅支持 ${FORMATS.flatMap(f => f.exts).join('/')}：${paths.map(p => path.basename(p)).join('、')}`;
+    utools.showNotification(`未找到可压缩的图片（${detail}）`);
+  }
   return list;
 }
 
