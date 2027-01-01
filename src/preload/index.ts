@@ -2,7 +2,7 @@ import path from 'path';
 import fs from 'fs/promises';
 
 import { FORMATS, imageReg } from '../formats';
-import { excludeDirReg, find, SCAN_LIMIT } from './utils';
+import { find, SCAN_LIMIT } from './utils';
 
 /** 临时产物根目录：getPluginTempPath 不可用（7.x 无此 API；8.x 目录已存在时 mkdir 实测抛 EEXIST），用共享 temp 自建子目录，批次按时间戳隔离 */
 const tempPath = path.join(utools.getPath('temp'), 'utools.tinypng');
@@ -60,19 +60,19 @@ async function collect(paths: string[], convert?: string): Promise<TinypngConfig
   const date = Date.now();
   const list: TinypngConfig.List = { date, images: [], tempdir: path.join(tempPath, String(date)), convert };
   let overLimit = false;
+  const failed: string[] = [];
   for (const p of paths) {
     // 目录内的图片命名为「目录名/相对路径」，产物随之保留目录结构
     const basedir = path.dirname(p);
-    const imgs = await find(p, imageReg, excludeDirReg);
+    const result = await find(p, imageReg);
     // 误拖了超大目录（如根目录）：跳过并提示，避免整树递归卡死
-    if (!imgs) {
+    if (result.overLimit) {
       overLimit = true;
       utools.showNotification(`「${path.basename(p)}」目录过大，已跳过`);
       continue;
     }
-    // 只登记真正扫出图片的目录为允许操作的根，后续读原图/覆盖落盘只在这些目录与临时目录内进行（非图片、超限跳过的路径不登记）
-    imgs.forEach(img => allowedRoots.add(path.dirname(img)));
-    for (const img of imgs) {
+    failed.push(...result.failed);
+    for (const { path: img, size } of result.images) {
       const name = img.replace(basedir, '').replace(path.sep, '');
       const dup = list.images.find(it => it.path === img || it.name === name);
       // 同一文件重复出现（文件与其所在目录一起拖）直接去重；名称重复的产物会在临时目录互相覆盖，提示后跳过
@@ -81,7 +81,7 @@ async function collect(paths: string[], convert?: string): Promise<TinypngConfig
         utools.showNotification(`此文件名已被占用：“${name}” 跳过处理`);
         continue;
       }
-      list.images.push({ name, path: img, size: (await fs.stat(img)).size, compress: { progress: 0 } });
+      list.images.push({ name, path: img, size, compress: { progress: 0 } });
     }
   }
   // 目录展开后的总量兜底：多个未超限的目录累加也可能超限
@@ -89,16 +89,14 @@ async function collect(paths: string[], convert?: string): Promise<TinypngConfig
     utools.showNotification(`单次最多处理 ${SCAN_LIMIT} 张，请分批`);
     return empty;
   }
-  // 拖了文件/文件夹但没有任何可压缩图片时给反馈，避免像插件坏了；超限跳过已有专属提示，不再叠加
-  if (paths.length && !list.images.length && !overLimit) {
-    const failed: string[] = [];
-    for (const p of paths) {
-      if (!(await fs.stat(p).then(() => true, () => false))) failed.push(path.basename(p));
-    }
-    const detail = failed.length
-      ? `以下路径无法访问：${failed.join('、')}`
-      : `仅支持 ${FORMATS.flatMap(f => f.exts).join('/')}：${paths.map(p => path.basename(p)).join('、')}`;
-    utools.showNotification(`未找到可压缩的图片（${detail}）`);
+  // 只授权最终接收的图片，避免重名跳过或整批拒绝后仍登记目录。
+  for (const img of list.images) allowedRoots.add(path.dirname(img.path));
+  if (failed.length) {
+    const names = failed.slice(0, 3).map(name => name.length > 32 ? name.slice(0, 31) + '…' : name);
+    const suffix = failed.length > 3 ? `等 ${failed.length} 项` : '';
+    utools.showNotification(`无法访问，已跳过：${names.join('、')}${suffix}`);
+  } else if (paths.length && !list.images.length && !overLimit) {
+    utools.showNotification(`未找到可压缩的图片（支持 ${FORMATS.flatMap(f => f.exts).join('/')}）`);
   }
   return list;
 }
